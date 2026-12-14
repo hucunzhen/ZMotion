@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFrameworks>net9.0-windows10.0.19041.0</TargetFrameworks>
+		<RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+		<!-- VS F5 默认识别 win-x64，保证 DLL 与 exe 同目录 -->
+		<RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+		<OutputType>Exe</OutputType>
+		<RootNamespace>MotionFlow.Studio</RootNamespace>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<ApplicationTitle>MotionFlow Studio</ApplicationTitle>
+		<ApplicationId>com.motionflow.studio</ApplicationId>
+		<ApplicationDisplayVersion>$(MotionFlowVersion)</ApplicationDisplayVersion>
+		<ApplicationVersion>10</ApplicationVersion>
+		<WindowsPackageType>None</WindowsPackageType>
+		<SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+		<TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+		<Platforms>x64</Platforms>
+		<PlatformTarget>x64</PlatformTarget>
+		<!-- 解决方案平台误选 x86/Any CPU 时，仍按 x64 生成并编 Native|x64 -->
+		<Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'Any CPU' or '$(Platform)' == 'x86'">x64</Platform>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#2563EB" />
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#2563EB" BaseSize="128,128" />
+		<MauiImage Include="Resources\Images\*" />
+		<MauiImage Update="Resources\Images\dotnet_bot.png" Resize="True" BaseSize="300,185" />
+		<MauiFont Include="Resources\Fonts\*" />
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="9.0.9" />
+		<PackageReference Include="CommunityToolkit.Maui" Version="9.1.1" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\MotionFlow.Core\MotionFlow.Core.csproj" />
+		<ProjectReference Include="..\MotionFlow.Interop\MotionFlow.Interop.csproj" />
+		<ProjectReference Include="..\..\..\PlatformFoundation\src\PlatformFoundation.Logging\PlatformFoundation.Logging.csproj" />
+		<!-- Native：见 MotionFlow.sln 中的 MotionOperatorNative；由 BuildNative.targets / build-native.ps1 编译，勿在此 ProjectReference vcxproj（dotnet CLI 无法加载 C++ 目标）。 -->
+	</ItemGroup>
+
+	<Import Project="..\..\native\BuildNative.targets" />
+
+</Project>

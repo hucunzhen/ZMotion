@@ -1,0 +1,1 @@
+config: cannot open file: D:\work\ZMotion\PlatformFoundation\native\PlatformMonitorHost\x64\Release\..\..\config\appsettings.json

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <PropertyGroup>
+    <MotionNativeRoot>$(MSBuildThisFileDirectory)</MotionNativeRoot>
+    <MotionNativeProject>$(MotionNativeRoot)MotionOperatorNative\MotionOperatorNative.vcxproj</MotionNativeProject>
+    <MotionNativeDll>$(MotionNativeRoot)MotionOperatorNative\x64\$(Configuration)\MotionOperatorNative.dll</MotionNativeDll>
+    <MotionNativeDllFallback>$(MotionNativeRoot)..\x64\$(Configuration)\MotionOperatorNative.dll</MotionNativeDllFallback>
+    <MotionZMotionThirdParty>$(MotionNativeRoot)third_party\zmotion</MotionZMotionThirdParty>
+    <!-- 与 Studio 同配置：Debug F5 编 Debug Native，Release 编 Release -->
+    <MotionNativeConfiguration>$(Configuration)</MotionNativeConfiguration>
+    <!-- 默认不在 Studio/Runner 里嵌套编 Native（与 sln 内 MotionOperatorNative 工程并行时会争用 *.obj）。单独 dotnet build 且无 sln 时设 ForceNestedMotionNativeBuild=true。 -->
+    <SkipNestedMotionNativeBuild>true</SkipNestedMotionNativeBuild>
+    <SkipNestedMotionNativeBuild Condition="'$(ForceNestedMotionNativeBuild)' == 'true'">false</SkipNestedMotionNativeBuild>
+  </PropertyGroup>
+
+  <!-- 仅 ForceNestedMotionNativeBuild 或旧脚本显式开启时嵌套编 C++ -->
+  <Target Name="BuildMotionOperatorNative"
+          BeforeTargets="Build"
+          Condition="'$(OS)' == 'Windows_NT' AND '$(DesignTimeBuild)' != 'true' AND '$(SkipMotionNativeBuild)' != 'true' AND '$(SkipNestedMotionNativeBuild)' != 'true'">
+    <PropertyGroup>
+      <_PfNativeRoot>$(MotionNativeRoot)..\..\PlatformFoundation\native</_PfNativeRoot>
+      <_PfConfigProj>$(_PfNativeRoot)\PlatformConfig\PlatformConfig.vcxproj</_PfConfigProj>
+      <_PfMonitorClientProj>$(_PfNativeRoot)\PlatformMonitorClient\PlatformMonitorClient.vcxproj</_PfMonitorClientProj>
+    </PropertyGroup>
+    <Message Importance="high" Text="[MotionFlow] 生成 PlatformFoundation Native ($(MotionNativeConfiguration)|x64) …" />
+    <MSBuild Projects="$(_PfConfigProj);$(_PfMonitorClientProj)"
+             Targets="Build"
+             Properties="Configuration=$(MotionNativeConfiguration);Platform=x64"
+             Condition="Exists('$(_PfConfigProj)') AND Exists('$(_PfMonitorClientProj)')" />
+    <Message Importance="high" Text="[MotionFlow] 生成 MotionOperatorNative ($(MotionNativeConfiguration)|x64) …" />
+    <MSBuild Projects="$(MotionNativeProject)"
+             Targets="Build"
+             Properties="Configuration=$(MotionNativeConfiguration);Platform=x64;BuildProjectReferences=false"
+             Condition="Exists('$(MotionNativeProject)')" />
+    <Warning Text="未找到 $(MotionNativeProject)。请安装 VS「使用 C++ 的桌面开发」工作负载。"
+             Condition="!Exists('$(MotionNativeProject)')" />
+  </Target>
+
+  <Target Name="CopyMotionOperatorNativeDll"
+          AfterTargets="Build;Publish"
+          Condition="'$(DesignTimeBuild)' != 'true' AND '$(TargetDir)' != ''">
+    <PropertyGroup>
+      <_MotionNativeDllSource>$(MotionNativeDll)</_MotionNativeDllSource>
+      <_MotionNativeDllSource Condition="!Exists('$(_MotionNativeDllSource)')">$(MotionNativeDllFallback)</_MotionNativeDllSource>
+    </PropertyGroup>
+    <Copy SourceFiles="$(_MotionNativeDllSource)"
+          DestinationFolder="$(TargetDir)"
+          SkipUnchangedFiles="false"
+          Condition="Exists('$(_MotionNativeDllSource)')" />
+    <PropertyGroup>
+      <_MotionNativePdbSource>$([System.String]::Copy('$(_MotionNativeDllSource)').Replace('.dll', '.pdb'))</_MotionNativePdbSource>
+    </PropertyGroup>
+    <Copy SourceFiles="$(_MotionNativePdbSource)"
+          DestinationFolder="$(TargetDir)"
+          SkipUnchangedFiles="false"
+          Condition="Exists('$(_MotionNativePdbSource)')" />
+    <Copy SourceFiles="$(MotionZMotionThirdParty)\zauxdll.dll;$(MotionZMotionThirdParty)\zmotion.dll"
+          DestinationFolder="$(TargetDir)"
+          SkipUnchangedFiles="true"
+          Condition="Exists('$(MotionZMotionThirdParty)\zauxdll.dll')" />
+    <PropertyGroup>
+      <_PfRoot>$(MotionNativeRoot)..\..\PlatformFoundation\native</_PfRoot>
+      <_PfCfg>$(_PfRoot)\PlatformConfig\x64\$(MotionNativeConfiguration)\PlatformConfig.dll</_PfCfg>
+      <_PfMon>$(_PfRoot)\PlatformMonitorClient\x64\$(MotionNativeConfiguration)\PlatformMonitorClient.dll</_PfMon>
+    </PropertyGroup>
+    <Copy SourceFiles="$(_PfCfg)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="Exists('$(_PfCfg)')" />
+    <Copy SourceFiles="$(_PfMon)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="Exists('$(_PfMon)')" />
+    <!-- 全局 appsettings 仅来自 Platform Foundation；见 AppsettingsPathResolver -->
+    <PropertyGroup>
+      <_PfEditorRoot>$(MotionNativeRoot)..\..\PlatformFoundation\src\PlatformConfig.Editor</_PfEditorRoot>
+      <_PfEditorExe />
+      <_PfEditorExe Condition="Exists('$(_PfEditorRoot)\bin\x64\$(MotionNativeConfiguration)\net9.0-windows\PlatformConfig.Editor.exe')">$(_PfEditorRoot)\bin\x64\$(MotionNativeConfiguration)\net9.0-windows\PlatformConfig.Editor.exe</_PfEditorExe>
+      <_PfEditorExe Condition="'$(_PfEditorExe)' == '' AND Exists('$(_PfEditorRoot)\bin\x64\$(MotionNativeConfiguration)\net9.0-windows\win-x64\PlatformConfig.Editor.exe')">$(_PfEditorRoot)\bin\x64\$(MotionNativeConfiguration)\net9.0-windows\win-x64\PlatformConfig.Editor.exe</_PfEditorExe>
+      <_PfEditorExe Condition="'$(_PfEditorExe)' == '' AND Exists('$(MotionNativeRoot)..\..\PlatformFoundation\dist\installer-publish\PlatformConfig.Editor.exe')">$(MotionNativeRoot)..\..\PlatformFoundation\dist\installer-publish\PlatformConfig.Editor.exe</_PfEditorExe>
+      <_PfEditorDir Condition="'$(_PfEditorExe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_PfEditorExe)'))</_PfEditorDir>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(_PfEditorExe)' != ''">
+      <_PfEditorPayload Include="$(_PfEditorDir)\PlatformConfig.Editor.exe" />
+      <_PfEditorPayload Include="$(_PfEditorDir)\PlatformConfig.Editor.dll" />
+      <_PfEditorPayload Include="$(_PfEditorDir)\PlatformConfig.Editor.deps.json" />
+      <_PfEditorPayload Include="$(_PfEditorDir)\PlatformConfig.Editor.runtimeconfig.json" />
+      <_PfEditorPayload Include="$(_PfEditorDir)\PlatformConfig.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PfEditorPayload)"
+          DestinationFolder="$(TargetDir)"
+          SkipUnchangedFiles="true"
+          Condition="'$(_PfEditorExe)' != ''" />
+    <Message Importance="high" Text="[MotionFlow] PlatformConfig.Editor → $(TargetDir)"
+             Condition="'$(_PfEditorExe)' != ''" />
+    <Warning Text="未找到 PlatformConfig.Editor.exe（请先 dotnet build PlatformFoundation\src\PlatformConfig.Editor）。Studio「配置编辑器」将从源码目录启动。"
+             Condition="'$(_PfEditorExe)' == ''" />
+    <Message Importance="high" Text="[MotionFlow] Native DLL → $(TargetDir)"
+             Condition="Exists('$(_MotionNativeDllSource)')" />
+    <Warning Text="未找到 MotionOperatorNative.dll（$(MotionNativeDll)）。请在解决方案中先生成「MotionOperatorNative」|x64，或单独 Rebuild 该工程。"
+             Condition="!Exists('$(_MotionNativeDllSource)')" />
+  </Target>
+
+  <Target Name="EnsureMotionOperatorNativeDll"
+          BeforeTargets="CopyMotionOperatorNativeDll"
+          Condition="'$(DesignTimeBuild)' != 'true' AND '$(RequireMotionOperatorNativeDll)' != 'false'">
+    <PropertyGroup>
+      <_MotionNativeDllCheck>$(MotionNativeDll)</_MotionNativeDllCheck>
+      <_MotionNativeDllCheck Condition="!Exists('$(_MotionNativeDllCheck)')">$(MotionNativeDllFallback)</_MotionNativeDllCheck>
+    </PropertyGroup>
+    <Error Text="缺少 $(MotionNativeDll)。请用 MotionFlow.sln、配置 Debug|x64，先「生成 MotionOperatorNative」再编 Studio（勿与嵌套 MSBuild 并行）。"
+           Condition="!Exists('$(_MotionNativeDllCheck)')" />
+  </Target>
+</Project>

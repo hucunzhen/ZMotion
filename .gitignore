@@ -1,0 +1,47 @@
+# Build outputs
+**/bin/
+**/obj/
+**/dist/
+**/x64/
+native/**/obj/
+native/build/
+_maui_temp/
+_rid_test/
+
+# Visual Studio / Rider
+.vs/
+*.user
+*.suo
+*.cache
+*.ilk
+*.meta
+*.pch
+*.pdb
+*.ipdb
+*.iobj
+*.exp
+!**/native/**/*.lib
+**/MotionOp.*/
+**/Platform.C*/
+**/PlatformMon*/
+**/PlatformConf*/
+
+# MAUI / Windows
+*.appxbundle
+*.msix
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Secrets
+.env
+.env.*
+*.pem
+*.pfx
+*credentials*
+**/appsettings.Development.json
+
+# Agent / IDE (local only)
+.agent-host-daemon/

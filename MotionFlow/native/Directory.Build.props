@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <PropertyGroup Condition="'$(Platform)' == 'Win32' Or '$(Platform)' == 'x86'">
+    <Platform>x64</Platform>
+  </PropertyGroup>
+  <!-- 并行 /MP 时共用 vc*.pdb 须 /FS，否则 PDB API 错误 3 -->
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalOptions>/FS %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>

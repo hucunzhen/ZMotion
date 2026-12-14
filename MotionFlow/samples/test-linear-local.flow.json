@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "name": "test-linear-local",
+  "nodes": [
+    { "id": "c1", "type": "Motion.Connect", "x": 0, "y": 0, "params": { "link": "local", "endpoint": "127.0.0.1" } },
+    { "id": "m1", "type": "Motion.MoveAbs", "x": 200, "y": 0, "params": { "axis": "0", "position": "10", "speed": "100" } },
+    { "id": "x1", "type": "Motion.Disconnect", "x": 400, "y": 0, "params": {} }
+  ],
+  "edges": [
+    { "from": "c1", "to": "m1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "m1", "to": "x1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" }
+  ]
+}

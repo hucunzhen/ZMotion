@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "name": "tcp-speed-4axis-local",
+  "nodes": [
+    {
+      "id": "c1",
+      "type": "Motion.Connect",
+      "x": 0,
+      "y": 0,
+      "params": { "link": "local", "endpoint": "", "timeoutMs": "1000" }
+    },
+    {
+      "id": "t1",
+      "type": "Traj.TcpSpeed4Axis",
+      "x": 0,
+      "y": 80,
+      "params": {
+        "axisCount": "4",
+        "inputMode": "joint",
+        "stepMm": "2",
+        "toolOffsetJson": "[50,0,0]",
+        "rotAxis": "3",
+        "rotAbout": "Z",
+        "pointsJson": "[[0,0,0,0],[20,0,0,90],[20,20,0,180]]"
+      }
+    },
+    {
+      "id": "d1",
+      "type": "Motion.DispatchPath",
+      "x": 0,
+      "y": 160,
+      "params": {
+        "axisCount": "4",
+        "speed": "30",
+        "speedAxisCount": "4",
+        "useTcpPathLength": "true",
+        "toolOffsetJson": "[50,0,0]",
+        "rotAxis": "3",
+        "rotAbout": "Z",
+        "interpMode": "line"
+      }
+    },
+    {
+      "id": "x1",
+      "type": "Motion.Disconnect",
+      "x": 0,
+      "y": 240,
+      "params": {}
+    }
+  ],
+  "edges": [
+    { "from": "c1", "to": "t1", "kind": "exec" },
+    { "from": "t1", "to": "d1", "kind": "exec" },
+    { "from": "t1", "to": "d1", "fromPort": "pointsJson", "toPort": "pointsJson", "kind": "data" },
+    { "from": "d1", "to": "x1", "kind": "exec" }
+  ]
+}

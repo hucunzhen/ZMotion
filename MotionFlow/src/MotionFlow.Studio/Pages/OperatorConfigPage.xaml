@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MotionFlow.Studio.Pages.OperatorConfigPage"
+             Title="算子配置"
+             BackgroundColor="{StaticResource PageBg}">
+  <Grid RowDefinitions="Auto,*,Auto" Padding="16" RowSpacing="12">
+    <VerticalStackLayout Grid.Row="0" Spacing="4">
+      <Label x:Name="TypeLabel" FontSize="18" FontAttributes="Bold"/>
+      <Label x:Name="IdLabel" FontSize="12" TextColor="{StaticResource Muted}"/>
+      <Label Text="参数与未接线的数据输入可在此编辑；执行顺序由「执行」端口连线决定。" 
+             FontSize="11" TextColor="{StaticResource Muted}" LineBreakMode="WordWrap"/>
+    </VerticalStackLayout>
+    <ScrollView Grid.Row="1">
+      <VerticalStackLayout x:Name="FieldsPanel" Spacing="12"/>
+    </ScrollView>
+    <Button Grid.Row="2" Text="完成" Style="{StaticResource AccentButton}"
+            Clicked="OnDone"/>
+  </Grid>
+</ContentPage>

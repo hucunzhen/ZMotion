@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:MotionFlow.Studio.Controls"
+             xmlns:services="clr-namespace:MotionFlow.Studio.Services"
+             x:Class="MotionFlow.Studio.MainPage"
+             BackgroundColor="{StaticResource PageBg}">
+
+    <Grid Padding="12" RowDefinitions="Auto,*,200" RowSpacing="8">
+        <ScrollView Grid.Row="0" Orientation="Horizontal">
+            <HorizontalStackLayout Spacing="8" Padding="0,0,0,4">
+                <Label Text="MotionFlow" FontSize="18" FontAttributes="Bold" VerticalOptions="Center" Margin="0,0,12,0"/>
+                <Button Text="新建" Clicked="OnNewFlow"/>
+                <Button Text="打开" Clicked="OnOpenFlow"/>
+                <Button Text="保存" Clicked="OnSaveFlow"/>
+                <Button Text="操作台" Clicked="OnOpenOperatorConsole"/>
+                <Button Text="监视器" Clicked="OnOpenMonitorViewer"/>
+                <Button Text="配置编辑器" Clicked="OnOpenConfigEditor"/>
+                <Button Text="日志浏览器" Clicked="OnOpenLogViewer"/>
+                <Button x:Name="RunFlowButton" Text="运行 Native" Style="{StaticResource AccentButton}" Clicked="OnRunFlow"/>
+                <Button x:Name="PauseFlowButton" Text="暂停" IsEnabled="False" Clicked="OnPauseFlow"/>
+                <Button x:Name="ResumeFlowButton" Text="继续" IsEnabled="False" Clicked="OnResumeFlow"/>
+                <Button x:Name="InterruptFlowButton" Text="中断" IsEnabled="False" Clicked="OnInterruptFlow"/>
+                <Button x:Name="StopFlowButton" Text="停止" IsEnabled="False" Clicked="OnStopFlow"/>
+            </HorizontalStackLayout>
+        </ScrollView>
+
+        <Grid Grid.Row="1" ColumnDefinitions="220,*" ColumnSpacing="8">
+            <Border Grid.Column="0" StrokeThickness="0" BackgroundColor="{StaticResource PanelBg}" StrokeShape="RoundRectangle 6" Padding="8">
+                <Grid RowDefinitions="Auto,100,Auto,*" RowSpacing="6">
+                    <Label Grid.Row="0" Text="最近流程" FontAttributes="Bold"/>
+                    <CollectionView Grid.Row="1" x:Name="RecentFlowsView" SelectionMode="Single"
+                                    SelectionChanged="OnRecentFlowSelected">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="services:RecentFlowEntry">
+                                <VerticalStackLayout Padding="4,6" Spacing="2">
+                                    <Label Text="{Binding FileName}" FontSize="13" LineBreakMode="TailTruncation"/>
+                                    <Label Text="{Binding Folder}" FontSize="10" TextColor="{StaticResource Muted}"
+                                           LineBreakMode="TailTruncation"/>
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                        <CollectionView.EmptyView>
+                            <Label Text="暂无记录" FontSize="12" TextColor="{StaticResource Muted}" Padding="4"/>
+                        </CollectionView.EmptyView>
+                    </CollectionView>
+                    <Label Grid.Row="2" Text="算子库" FontAttributes="Bold" Margin="0,4,0,0"/>
+                    <CollectionView Grid.Row="3" x:Name="CatalogView" SelectionMode="Single"
+                                    IsGrouped="True"
+                                    SelectionChanged="OnCatalogSelectionChanged">
+                        <CollectionView.GroupHeaderTemplate>
+                            <DataTemplate x:DataType="{x:Null}">
+                                <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="13"
+                                       Padding="2,10,2,4" TextColor="{StaticResource Accent}"/>
+                            </DataTemplate>
+                        </CollectionView.GroupHeaderTemplate>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="{x:Null}">
+                                <Label Text="{Binding DisplayName}" Padding="8,6,4,6" FontSize="14"
+                                       ToolTipProperties.Text="{Binding TooltipText}"/>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" StrokeThickness="0" BackgroundColor="{StaticResource PanelBg}" StrokeShape="RoundRectangle 6" Padding="8">
+                <controls:FlowGraphView x:Name="GraphView"/>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" StrokeThickness="0" BackgroundColor="{StaticResource PanelBg}" StrokeShape="RoundRectangle 6" Padding="8">
+            <Grid RowDefinitions="Auto,*">
+                <Label x:Name="StatusLabel" Grid.Row="0" Text="就绪" TextColor="{StaticResource Muted}" FontSize="12" Margin="0,0,0,6"/>
+                <Editor x:Name="LogEditor" Grid.Row="1" IsReadOnly="True" AutoSize="TextChanges"
+                        FontFamily="Consolas" FontSize="12"/>
+            </Grid>
+        </Border>
+    </Grid>
+</ContentPage>

@@ -1,0 +1,35 @@
+---
+description: MotionFlow 算子必须在 C++ 实现；C# 仅编排/UI，例外须登记
+globs: MotionFlow/**
+alwaysApply: false
+---
+
+# 算子层：C++ 为唯一实现来源
+
+## 规则 1 — 算子在 C++
+
+- **所有流程算子**（可被 `FlowDocument.nodes[].type` 引用、在运行时改变设备/轨迹/状态的逻辑）必须在 **`native/MotionOperatorNative`** 实现。
+- 注册方式：
+  - 在 `MotionOperators.cpp` 的 `ExecuteMotionOperator` 中增加分支；
+  - 在 `GetMotionOperatorCatalogJson()` 中增加目录项（`type`、参数 schema、显示名）。
+- C++ 流程引擎 **`FlowEngine`** 是算子执行的**唯一**运行时路径；C# 通过 `MOTION_FlowEngine_*` 调用，不得在托管层复制业务语义。
+
+## C# 允许的职责（不算「算子实现」）
+
+- MAUI 编辑、序列化/反序列化 `flow.json`；
+- P/Invoke 封装（`MotionFlow.Interop`）；
+- 从 Native 读取算子目录：`MOTION_GetOperatorCatalogJson()`；
+- 纯 UI 降级：仅在 **DLL 未加载** 时用于展示的空目录镜像（见 `OperatorCatalog.Fallback`），**不得**用于生产运行路径。
+
+## 规则 1 的例外
+
+- 仅当某算子已写入 **`docs/OPERATOR_EXCEPTIONS.md`**（并说明理由与替代计划）时，才允许在 C# 实现同名 `type` 的执行逻辑。
+- 当前登记的托管算子例外：**无**（列表为空）。
+- 新增例外须经过显式评审：在 `OPERATOR_EXCEPTIONS.md` 增加条目，且 **不得** 与已有 C++ `type` 字符串冲突。
+
+## 新增算子检查清单
+
+1. C++：`ExecuteMotionOperator` + catalog JSON  
+2. 样本流程或 `samples/*.flow.json` 示例（如适用）  
+3. 确认未在 `MotionFlow.Studio` / `MotionFlow.Core` 添加执行逻辑  
+4. 若需例外：先更新 `docs/OPERATOR_EXCEPTIONS.md`

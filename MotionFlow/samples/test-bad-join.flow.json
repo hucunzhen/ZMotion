@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "name": "test-bad-join",
+  "nodes": [
+    { "id": "c1", "type": "Motion.Connect", "x": 0, "y": 0, "params": { "link": "local" } },
+    { "id": "h1", "type": "Traj.Helix", "x": 0, "y": 80, "params": { "axisCount": "4", "radius": "50", "pitch": "2", "turns": "1", "helixAxis": "2", "plane": "XY", "stepAngleDeg": "30" } },
+    { "id": "d1", "type": "Motion.DispatchPath", "x": 200, "y": 40, "params": { "axisCount": "4", "speed": "200", "pointsJson": "[[0,0,0,0]]" } },
+    { "id": "r1", "type": "Motion.ReadAxes", "x": 200, "y": 120, "params": { "axisCount": "4", "refreshMs": "50", "stopInBit": "-1" } },
+    { "id": "x1", "type": "Motion.Disconnect", "x": 400, "y": 80, "params": {} }
+  ],
+  "edges": [
+    { "from": "c1", "to": "h1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "h1", "to": "d1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "h1", "to": "r1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "h1", "to": "d1", "fromPort": "pointsJson", "toPort": "pointsJson", "kind": "data" },
+    { "from": "d1", "to": "x1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" }
+  ]
+}

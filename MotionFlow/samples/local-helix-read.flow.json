@@ -1,0 +1,71 @@
+{
+  "version": 2,
+  "name": "local-helix-read",
+  "nodes": [
+    {
+      "id": "c1",
+      "type": "Motion.Connect",
+      "x": 0,
+      "y": 0,
+      "params": {
+        "link": "local",
+        "endpoint": "127.0.0.1",
+        "timeoutMs": "2000"
+      }
+    },
+    {
+      "id": "h1",
+      "type": "Traj.Helix",
+      "x": 0,
+      "y": 80,
+      "params": {
+        "axisCount": "4",
+        "centerJson": "[0,0,0,0]",
+        "radius": "50",
+        "pitch": "2",
+        "turns": "2",
+        "helixAxis": "2",
+        "plane": "XY",
+        "stepAngleDeg": "5"
+      }
+    },
+    {
+      "id": "d1",
+      "type": "Motion.DispatchPath",
+      "x": 200,
+      "y": 80,
+      "params": {
+        "axisCount": "4",
+        "speed": "80",
+        "pointsJson": "[[0,0,0,0]]"
+      }
+    },
+    {
+      "id": "r1",
+      "type": "Motion.ReadAxes",
+      "x": 400,
+      "y": 80,
+      "params": {
+        "axisCount": "4",
+        "includeVelocity": "true",
+        "refreshMs": "5",
+        "maxMonitorMs": "120000"
+      }
+    },
+    {
+      "id": "x1",
+      "type": "Motion.Disconnect",
+      "x": 600,
+      "y": 80,
+      "params": {}
+    }
+  ],
+  "edges": [
+    { "from": "c1", "to": "h1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "h1", "to": "d1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "h1", "to": "r1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "h1", "to": "d1", "fromPort": "pointsJson", "toPort": "pointsJson", "kind": "data" },
+    { "from": "d1", "to": "x1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "r1", "to": "x1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "name": "connect-dispatch-disconnect",
+  "nodes": [
+    {
+      "id": "simStart1",
+      "type": "Motion.Simulator.Start",
+      "params": {
+        "rtsysHome": "",
+        "mode": "zsimu",
+        "waitReadyMs": "20000",
+        "endpoint": "127.0.0.1"
+      }
+    },
+    {
+      "id": "connect1",
+      "type": "Motion.Connect",
+      "params": {
+        "link": "simulator",
+        "endpoint": "127.0.0.1",
+        "timeoutMs": "2000"
+      }
+    },
+    {
+      "id": "dispatch1",
+      "type": "Motion.DispatchPath",
+      "params": {
+        "axisCount": "4",
+        "speed": "100",
+        "pointsJson": "[[0,0,0,0],[10,0,0,0],[10,10,0,90]]"
+      }
+    },
+    {
+      "id": "disconnect1",
+      "type": "Motion.Disconnect",
+      "params": {}
+    },
+    {
+      "id": "simStop1",
+      "type": "Motion.Simulator.Stop",
+      "params": {
+        "onlyIfStarted": "true"
+      }
+    }
+  ],
+  "edges": [
+    { "from": "simStart1", "to": "connect1" },
+    { "from": "connect1", "to": "dispatch1" },
+    { "from": "dispatch1", "to": "disconnect1" },
+    { "from": "disconnect1", "to": "simStop1" }
+  ]
+}

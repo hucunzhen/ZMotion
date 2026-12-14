@@ -1,0 +1,40 @@
+# Build outputs
+**/bin/
+**/obj/
+**/dist/
+native/MotionOperatorNative/x64/
+native/MotionOperatorNative/**/MotionOp.*/
+native/build/
+_maui_temp/
+_rid_test/
+
+# Visual Studio / Rider
+.vs/
+*.user
+*.suo
+*.cache
+*.ilk
+*.meta
+*.pch
+*.pdb
+*.ipdb
+*.iobj
+*.exp
+*.lib
+!**/native/**/README*
+
+# MAUI / Windows
+*.appxbundle
+*.msix
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Secrets
+.env
+.env.*
+*.pem
+*.pfx
+*credentials*

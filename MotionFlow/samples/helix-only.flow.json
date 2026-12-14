@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "name": "helix-only",
+  "nodes": [
+    {
+      "id": "7db0df15",
+      "type": "Traj.Helix",
+      "x": 100,
+      "y": 100,
+      "params": {
+        "axisCount": "4",
+        "centerJson": "[0,0,0,0]",
+        "radius": "50",
+        "pitch": "2",
+        "turns": "10",
+        "helixAxis": "2",
+        "plane": "XY",
+        "stepAngleDeg": "5"
+      }
+    }
+  ],
+  "edges": []
+}

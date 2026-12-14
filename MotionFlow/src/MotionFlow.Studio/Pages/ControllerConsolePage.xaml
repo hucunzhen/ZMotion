@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MotionFlow.Studio.Pages.ControllerConsolePage"
+             Title="控制器"
+             BackgroundColor="{StaticResource PageBg}">
+  <Grid RowDefinitions="Auto,*" Padding="14" RowSpacing="10">
+    <VerticalStackLayout Grid.Row="0" Spacing="4">
+      <Label Text="控制器直接操作" FontSize="18" FontAttributes="Bold"/>
+      <Label x:Name="ConnStatusLabel" FontSize="12" TextColor="{StaticResource Muted}" LineBreakMode="WordWrap"
+             Text="未检测连接（与流程运行共用同一 Native 板卡会话）"/>
+    </VerticalStackLayout>
+
+    <ScrollView Grid.Row="1">
+      <VerticalStackLayout Spacing="12">
+
+        <Border StrokeThickness="0" BackgroundColor="{StaticResource PanelBg}" StrokeShape="RoundRectangle 8" Padding="12">
+          <VerticalStackLayout Spacing="8">
+            <Label Text="连接" FontAttributes="Bold"/>
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+              <Label Grid.Row="0" Grid.Column="0" Text="方式" VerticalOptions="Center"/>
+              <Picker x:Name="LinkPicker" Grid.Row="0" Grid.Column="1" Title="连接方式"/>
+              <Label Grid.Row="1" Grid.Column="0" Text="端点" VerticalOptions="Center"/>
+              <Entry x:Name="EndpointEntry" Grid.Row="1" Grid.Column="1" Text="127.0.0.1" FontFamily="Consolas"/>
+              <Label Grid.Row="2" Grid.Column="0" Text="当量" VerticalOptions="Center"/>
+              <Entry x:Name="UnitsEntry" Grid.Row="2" Grid.Column="1" Text="1000" Keyboard="Numeric"/>
+              <HorizontalStackLayout Grid.Row="3" Grid.ColumnSpan="2" Spacing="8">
+                <Button x:Name="ConnectBtn" Text="连接" Style="{StaticResource AccentButton}"
+                        Clicked="OnConnect"/>
+                <Button Text="断开" Clicked="OnDisconnect"/>
+              </HorizontalStackLayout>
+            </Grid>
+          </VerticalStackLayout>
+        </Border>
+
+        <Border StrokeThickness="0" BackgroundColor="{StaticResource PanelBg}" StrokeShape="RoundRectangle 8" Padding="12">
+          <VerticalStackLayout Spacing="8">
+            <Label Text="轴状态" FontAttributes="Bold"/>
+            <Grid ColumnDefinitions="Auto,80,Auto,80,*,Auto" ColumnSpacing="8">
+              <Label Text="轴数" VerticalOptions="Center"/>
+              <Entry x:Name="AxisCountEntry" Grid.Column="1" Text="4" Keyboard="Numeric"/>
+              <Label Grid.Column="2" Text="位置源" VerticalOptions="Center"/>
+              <Picker x:Name="PositionSourcePicker" Grid.Column="3" Title="mpos"/>
+              <Switch x:Name="AutoPollSwitch" Grid.Column="5" VerticalOptions="Center" Toggled="OnAutoPollToggled"/>
+              <Label Grid.Column="4" Text="自动刷新" VerticalOptions="Center" HorizontalOptions="End"/>
+            </Grid>
+            <Entry x:Name="PollMsEntry" Text="500" Keyboard="Numeric" Placeholder="刷新间隔 ms"/>
+            <Button Text="读取轴" Clicked="OnReadAxes"/>
+            <Editor x:Name="AxesEditor" IsReadOnly="True" HeightRequest="100" FontFamily="Consolas" FontSize="12"
+                    AutoSize="TextChanges"/>
+          </VerticalStackLayout>
+        </Border>
+
+        <Border StrokeThickness="0" BackgroundColor="{StaticResource PanelBg}" StrokeShape="RoundRectangle 8" Padding="12">
+          <VerticalStackLayout Spacing="8">
+            <Label Text="限位" FontAttributes="Bold"/>
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="6">
+              <Label Grid.Row="0" Grid.Column="0" Text="轴号" VerticalOptions="Center"/>
+              <Entry x:Name="LimitAxisEntry" Grid.Row="0" Grid.Column="1" Text="0" Keyboard="Numeric"/>
+              <Label Grid.Row="1" Grid.Column="0" Text="FwdIn" VerticalOptions="Center"/>
+              <Entry x:Name="FwdInEntry" Grid.Row="1" Grid.Column="1" Placeholder="留空不改" FontFamily="Consolas"/>
+              <Label Grid.Row="2" Grid.Column="0" Text="RevIn" VerticalOptions="Center"/>
+              <Entry x:Name="RevInEntry" Grid.Row="2" Grid.Column="1" Placeholder="留空不改" FontFamily="Consolas"/>
+              <Label Grid.Row="3" Grid.Column="0" Text="DatumIn" VerticalOptions="Center"/>
+              <Entry x:Name="DatumInEntry" Grid.Row="3" Grid.Column="1" Placeholder="留空不改" FontFamily="Consolas"/>
+              <Label Grid.Row="4" Grid.Column="0" Text="FsLimit" VerticalOptions="Center"/>
+              <Entry x:Name="FsLimitEntry" Grid.Row="4" Grid.Column="1" Placeholder="留空不改" FontFamily="Consolas"/>
+              <Label Grid.Row="5" Grid.Column="0" Text="RsLimit" VerticalOptions="Center"/>
+              <Entry x:Name="RsLimitEntry" Grid.Row="5" Grid.Column="1" Placeholder="留空不改" FontFamily="Consolas"/>
+            </Grid>
+            <HorizontalStackLayout Spacing="8">
+              <Button Text="读取限位" Clicked="OnReadLimits"/>
+              <Button Text="应用限位" Style="{StaticResource AccentButton}" Clicked="OnSetLimits"/>
+            </HorizontalStackLayout>
+            <Editor x:Name="LimitsEditor" IsReadOnly="True" HeightRequest="72" FontFamily="Consolas" FontSize="11"
+                    AutoSize="TextChanges"/>
+          </VerticalStackLayout>
+        </Border>
+
+        <Border StrokeThickness="0" BackgroundColor="{StaticResource PanelBg}" StrokeShape="RoundRectangle 8" Padding="12">
+          <VerticalStackLayout Spacing="8">
+            <Label Text="运动与安全" FontAttributes="Bold"/>
+            <Label Text="回零与停止" FontSize="13" TextColor="{StaticResource Accent}"/>
+            <Grid ColumnDefinitions="Auto,56,Auto,56,Auto,56,*" ColumnSpacing="8" RowSpacing="8" RowDefinitions="Auto,Auto">
+              <Label Grid.Row="0" Text="回零轴" VerticalOptions="Center"/>
+              <Entry x:Name="HomeAxisEntry" Grid.Row="0" Grid.Column="1" Text="0" Keyboard="Numeric"/>
+              <Label Grid.Row="0" Grid.Column="2" Text="模式" VerticalOptions="Center"/>
+              <Entry x:Name="HomeModeEntry" Grid.Row="0" Grid.Column="3" Text="0" Keyboard="Numeric"/>
+              <Label Grid.Row="0" Grid.Column="4" Text="速度" VerticalOptions="Center"/>
+              <Entry x:Name="HomeSpeedEntry" Grid.Row="0" Grid.Column="5" Text="50" Keyboard="Numeric"/>
+              <Button Grid.Row="0" Grid.Column="6" Text="回原点" Style="{StaticResource AccentButton}"
+                      VerticalOptions="Center" Clicked="OnHome"/>
+              <Label Grid.Row="1" Text="停止轴" VerticalOptions="Center"/>
+              <Entry x:Name="StopAxisEntry" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="-1"
+                     Placeholder="-1 全部" Keyboard="Numeric"/>
+              <Button Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="2" Text="运动停止" Clicked="OnStop"/>
+              <Button Grid.Row="1" Grid.Column="5" Grid.ColumnSpan="2" Text="急停" Style="{StaticResource DangerButton}"
+                      Clicked="OnEmergencyStop"/>
+            </Grid>
+            <Label Text="点位移动" FontSize="13" TextColor="{StaticResource Accent}" Margin="0,4,0,0"/>
+            <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8" RowSpacing="6" RowDefinitions="Auto,Auto">
+              <Label Grid.Row="0" Grid.Column="0" Text="轴" VerticalOptions="Center"/>
+              <Entry x:Name="MoveAxisEntry" Grid.Row="0" Grid.Column="1" Text="0" Keyboard="Numeric"/>
+              <Label Grid.Row="0" Grid.Column="2" Text="位置" VerticalOptions="Center"/>
+              <Entry x:Name="MovePosEntry" Grid.Row="0" Grid.Column="3" Text="0" FontFamily="Consolas"/>
+              <Label Grid.Row="1" Grid.Column="0" Text="速度" VerticalOptions="Center"/>
+              <Entry x:Name="MoveSpeedEntry" Grid.Row="1" Grid.Column="1" Text="100" FontFamily="Consolas"/>
+              <Button Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Text="绝对移动" Clicked="OnMoveAbs"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,80,Auto,*" ColumnSpacing="8">
+              <Label Text="报警轴" VerticalOptions="Center"/>
+              <Entry x:Name="AlarmAxisEntry" Grid.Column="1" Text="-1" Keyboard="Numeric"/>
+              <Button Grid.Column="2" Text="读报警" Clicked="OnReadAlarm"/>
+              <Button Grid.Column="3" Text="清报警" Clicked="OnClearAlarm"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,80,Auto,80" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="8" Margin="0,4,0,0">
+              <Label Grid.Row="0" Text="DI 起" VerticalOptions="Center"/>
+              <Entry x:Name="DiBitEntry" Grid.Row="0" Grid.Column="1" Text="0" Keyboard="Numeric"/>
+              <Label Grid.Row="0" Grid.Column="2" Text="位数" VerticalOptions="Center"/>
+              <Entry x:Name="DiCountEntry" Grid.Row="0" Grid.Column="3" Text="8" Keyboard="Numeric"/>
+              <Button Grid.Row="1" Grid.ColumnSpan="4" Text="读数字输入" Clicked="OnReadDigitalIn"/>
+            </Grid>
+          </VerticalStackLayout>
+        </Border>
+
+        <Border StrokeThickness="0" BackgroundColor="{StaticResource PanelBg}" StrokeShape="RoundRectangle 8" Padding="12">
+          <VerticalStackLayout Spacing="6">
+            <Label Text="操作日志" FontAttributes="Bold"/>
+            <Editor x:Name="LogEditor" IsReadOnly="True" HeightRequest="120" FontFamily="Consolas" FontSize="11"
+                    AutoSize="TextChanges"/>
+          </VerticalStackLayout>
+        </Border>
+
+      </VerticalStackLayout>
+    </ScrollView>
+  </Grid>
+</ContentPage>

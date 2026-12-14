@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MotionFlow.Studio.Pages.EdgeDataPage"
+             Title="连线数据"
+             BackgroundColor="{StaticResource PageBg}">
+  <Grid RowDefinitions="Auto,*,Auto" Padding="16" RowSpacing="10">
+    <VerticalStackLayout Grid.Row="0" Spacing="4">
+      <Label x:Name="TitleLabel" FontSize="16" FontAttributes="Bold"/>
+      <Label x:Name="MetaLabel" FontSize="11" TextColor="{StaticResource Muted}" LineBreakMode="WordWrap"/>
+    </VerticalStackLayout>
+    <Border Grid.Row="1" Stroke="#CBD5E1" StrokeThickness="1" StrokeShape="RoundRectangle 6" Padding="4">
+      <ScrollView>
+        <Editor x:Name="DataEditor" IsReadOnly="True" AutoSize="Disabled"
+                FontFamily="Consolas" FontSize="12" MinimumHeightRequest="200"/>
+      </ScrollView>
+    </Border>
+    <HorizontalStackLayout Grid.Row="2" Spacing="8">
+      <Button x:Name="CopyFullButton" Text="复制完整 JSON" Clicked="OnCopyFull" IsVisible="False"/>
+      <Button Text="关闭" Clicked="OnClose"/>
+    </HorizontalStackLayout>
+  </Grid>
+</ContentPage>

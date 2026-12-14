@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <MotionFlowVersion>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</MotionFlowVersion>
+    <Version>$(MotionFlowVersion)</Version>
+    <AssemblyVersion>$(MotionFlowVersion).0</AssemblyVersion>
+    <FileVersion>$(MotionFlowVersion).0</FileVersion>
+    <InformationalVersion>$(MotionFlowVersion)</InformationalVersion>
+  </PropertyGroup>
+</Project>

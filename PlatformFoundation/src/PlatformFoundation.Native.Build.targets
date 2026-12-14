@@ -1,0 +1,28 @@
+<Project>
+  <PropertyGroup>
+    <_PfRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\'))</_PfRepoRoot>
+    <_PfNativeRoot>$(_PfRepoRoot)native\</_PfNativeRoot>
+    <_PfNativeCfg>$(Configuration)</_PfNativeCfg>
+    <_PfConfigDll>$(_PfNativeRoot)PlatformConfig\x64\$(_PfNativeCfg)\PlatformConfig.dll</_PfConfigDll>
+    <_PfMonitorClientDll>$(_PfNativeRoot)PlatformMonitorClient\x64\$(_PfNativeCfg)\PlatformMonitorClient.dll</_PfMonitorClientDll>
+  </PropertyGroup>
+
+  <Target Name="EnsurePlatformConfigNative"
+          BeforeTargets="CopyNativeDll;CopyNativeDlls"
+          Condition="!Exists('$(_PfConfigDll)')">
+    <Message Importance="high"
+             Text="Missing $(_PfConfigDll); building PlatformConfig via native\ensure-platform-config.ps1 ..." />
+    <Exec WorkingDirectory="$(_PfNativeRoot)"
+          Command="powershell -NoProfile -ExecutionPolicy Bypass -File ensure-platform-config.ps1 -Configuration $(_PfNativeCfg)" />
+  </Target>
+
+  <Target Name="EnsurePlatformMonitorNative"
+          BeforeTargets="CopyNativeDll;CopyNativeDlls"
+          DependsOnTargets="EnsurePlatformConfigNative"
+          Condition="!Exists('$(_PfMonitorClientDll)')">
+    <Message Importance="high"
+             Text="Missing Monitor native outputs; running native\build-native.ps1 ($(_PfNativeCfg))..." />
+    <Exec WorkingDirectory="$(_PfNativeRoot)"
+          Command="powershell -NoProfile -ExecutionPolicy Bypass -File build-native.ps1 -Configuration $(_PfNativeCfg)" />
+  </Target>
+</Project>
