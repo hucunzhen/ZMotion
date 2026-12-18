@@ -236,6 +236,48 @@ void DistributePvtTicks(const std::vector<double>& planMs, double tickMs, std::v
     }
 }
 
+double ShortestDeltaDeg(double fromDeg, double toDeg)
+{
+    double d = toDeg - fromDeg;
+    d = std::fmod(d + 180.0, 360.0);
+    if (d < 0.0)
+        d += 360.0;
+    return d - 180.0;
+}
+
+/** 当前关节位到路径起点若只留一段，关节直线 + 大转角会让刀尖偏离 TCP 直线（偏置一转就鼓出一圈）。 */
+void AppendTcpBridge(const TcpOffsetKinematics4& kin, const std::vector<double>& from,
+    const std::vector<double>& to, int axisCount, std::vector<std::vector<double>>& out)
+{
+    constexpr double kStepMm = 1.0;
+    constexpr double kStepDeg = 5.0;
+    const double tcp = kin.TcpDistance(from, to);
+    const double dth = ShortestDeltaDeg(Row(from, kin.rotAxis), Row(to, kin.rotAxis));
+    const int nLen = static_cast<int>(std::ceil(tcp / kStepMm - 1e-9));
+    const int nAng = static_cast<int>(std::ceil(std::abs(dth) / kStepDeg - 1e-9));
+    const int n = std::max(nLen, nAng);
+    if (n <= 1)
+        return;
+    double tx0 = 0., ty0 = 0., tz0 = 0., tx1 = 0., ty1 = 0., tz1 = 0.;
+    kin.ForwardTcp(from, tx0, ty0, tz0);
+    kin.ForwardTcp(to, tx1, ty1, tz1);
+    const double th0 = Row(from, kin.rotAxis);
+    for (int k = 1; k < n; ++k) {
+        const double t = static_cast<double>(k) / static_cast<double>(n);
+        std::vector<double> joint;
+        kin.InverseLinear(from, tx0 + (tx1 - tx0) * t, ty0 + (ty1 - ty0) * t, tz0 + (tz1 - tz0) * t,
+            th0 + dth * t, joint);
+        if (static_cast<int>(joint.size()) < axisCount)
+            joint.resize(static_cast<size_t>(axisCount), 0.);
+        for (int a = 0; a < axisCount; ++a) {
+            if (a == 0 || a == 1 || a == 2 || a == kin.rotAxis)
+                continue;
+            joint[static_cast<size_t>(a)] = Row(from, a) + (Row(to, a) - Row(from, a)) * t;
+        }
+        out.push_back(std::move(joint));
+    }
+}
+
 double PvtDurationSec(uint32_t ticks, double tickMs)
 {
     const double ms = tickMs > 1e-6 ? tickMs : 1.;
@@ -360,12 +402,21 @@ bool BuildPvtAbsSegments(const std::vector<double>& startPos,
     }
 
     const bool useTcp = opt.tcp.useTcpPathLength && kinPtr != nullptr;
+    std::vector<std::vector<double>> path = points;
+    if (useTcp) {
+        std::vector<std::vector<double>> bridge;
+        AppendTcpBridge(*kinPtr, from, points.front(), axisCount, bridge);
+        if (!bridge.empty()) {
+            bridge.insert(bridge.end(), path.begin(), path.end());
+            path.swap(bridge);
+        }
+    }
     std::vector<PvtSegmentWork> work;
-    work.reserve(points.size());
+    work.reserve(path.size());
     std::vector<double> planMs;
-    planMs.reserve(points.size());
+    planMs.reserve(path.size());
 
-    for (const auto& row : points) {
+    for (const auto& row : path) {
         std::vector<double> to(static_cast<size_t>(axisCount), 0.);
         for (int a = 0; a < axisCount; ++a)
             to[static_cast<size_t>(a)] = Row(row, a);
@@ -405,7 +456,7 @@ bool BuildPvtAbsSegments(const std::vector<double>& startPos,
         work[i].ticks = i < tickDistrib.size() ? tickDistrib[i] : 1;
 
     PvtPlanStats preFeas;
-    FillPvtPlanStats(work, tickMs, points.size(), preFeas);
+    FillPvtPlanStats(work, tickMs, path.size(), preFeas);
     if (preFeas.segmentCount > static_cast<size_t>(preFeas.targetTicks) && preFeas.actOverPlan > 1.35) {
         err = "PVT act/plan=" + std::to_string(preFeas.actOverPlan) + " segments=" +
               std::to_string(preFeas.segmentCount) + " targetTicks=" + std::to_string(preFeas.targetTicks) +
@@ -430,6 +481,6 @@ bool BuildPvtAbsSegments(const std::vector<double>& startPos,
         AssignPvtEndSpeeds(w, tickMs, useTcp, tcpKin.rotAxis, vCmd, seg);
     }
     if (statsOut)
-        FillPvtPlanStats(work, tickMs, points.size(), *statsOut);
+        FillPvtPlanStats(work, tickMs, path.size(), *statsOut);
     return !work.empty();
 }

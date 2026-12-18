@@ -98,7 +98,7 @@ public partial class ReadAxesLivePage : ContentPage
             StringComparison.OrdinalIgnoreCase);
         _uiRefreshIntervalMs = refreshMs <= 0 ? 33 : Math.Clamp(refreshMs / 2, 8, 33);
         var tcpTrail = TcpOffsetKinematics4.IsTcpTrailSpace(node.Params);
-        var spaceLabel = tcpTrail ? "3D 刀尖 TCP（含全局/流程 toolOffsetJson）" : "3D 坐标 轴0–2（关节位置）";
+        var spaceLabel = tcpTrail ? "3D 刀尖 TCP（motion.toolOffsetJson）" : "3D 坐标 轴0–2（关节位置）";
         TitleLabel.Text = refreshMs <= 0
             ? $"轴状态 · {axisCount} 轴  ·  {spaceLabel}（单次采集 · Native）"
             : $"轴状态 · {axisCount} 轴  ·  {spaceLabel}  ·  Native 后台 {refreshMs} ms  ·  界面 {_uiRefreshIntervalMs} ms  ·  {(inclVel ? "含速度" : "不含速度")}";

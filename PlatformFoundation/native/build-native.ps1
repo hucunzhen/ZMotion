@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Release",
     [switch]$Rebuild
@@ -26,7 +26,26 @@ foreach ($p in $required) {
     if (-not (Test-Path $p)) { throw "Native build incomplete, missing: $p" }
 }
 $monDir = Join-Path $root "PlatformMonitorHost\x64\$Configuration"
+$monExe = Join-Path $monDir "PlatformMonitor.exe"
 $cfgDll = Join-Path $root "PlatformConfig\x64\$Configuration\PlatformConfig.dll"
-Copy-Item $cfgDll $monDir -Force
+# PlatformMonitor 从输出目录加载 PlatformConfig.dll，不退出就无法覆盖。
+Get-Process PlatformMonitor -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -eq $monExe } |
+    ForEach-Object {
+        Write-Host "Stopping PlatformMonitor pid=$($_.Id) so PlatformConfig.dll can be replaced"
+        Stop-Process -Id $_.Id -Force
+    }
+$copied = $false
+for ($try = 1; $try -le 8; $try++) {
+    try {
+        Copy-Item $cfgDll $monDir -Force -ErrorAction Stop
+        $copied = $true
+        break
+    } catch {
+        if ($try -eq 8) { throw }
+        Start-Sleep -Milliseconds 400
+    }
+}
+if (-not $copied) { throw "Failed to copy PlatformConfig.dll -> $monDir" }
 Write-Host "Copied PlatformConfig.dll -> $monDir"
 Write-NativeArtifactSummary -Paths $required

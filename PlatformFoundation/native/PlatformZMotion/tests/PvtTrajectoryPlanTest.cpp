@@ -1,6 +1,7 @@
 #include "../PvtTrajectoryPlan.h"
 #include "../TcpOffsetKinematics.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -422,6 +423,61 @@ void TestRejectsStructuralOverslowWithoutCoalesce()
     ExpectTrue(SumTicks(segs) <= static_cast<uint64_t>(stats.targetTicks) + 5, "total ticks near target");
 }
 
+double DistToChord(double x, double y, double z, double ax, double ay, double az, double bx, double by, double bz)
+{
+    const double vx = bx - ax, vy = by - ay, vz = bz - az;
+    const double wx = x - ax, wy = y - ay, wz = z - az;
+    const double vv = vx * vx + vy * vy + vz * vz;
+    double t = vv > 1e-12 ? (wx * vx + wy * vy + wz * vz) / vv : 0.;
+    t = std::clamp(t, 0., 1.);
+    const double dx = x - (ax + t * vx);
+    const double dy = y - (ay + t * vy);
+    const double dz = z - (az + t * vz);
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+void TestApproachFollowsTcpChord()
+{
+    std::fprintf(stdout, "TestApproachFollowsTcpChord\n");
+    PvtPlanOptions opt;
+    opt.axisCount = 4;
+    opt.cmdSpeed = 10.;
+    opt.speedAxisCount = 3;
+    opt.tickMs = 1.;
+    opt.tcp.useTcpPathLength = true;
+    opt.tcp.offsetX = 10.;
+    opt.tcp.offsetY = 10.;
+    opt.tcp.offsetZ = 10.;
+    opt.tcp.rotAxis = 3;
+    opt.tcp.rotAbout = 'Z';
+    const std::vector<double> start = {-11., 0., 0., 180.};
+    const std::vector<std::vector<double>> points = {{11., 0., 0., 0.}};
+    std::vector<PvtAbsSegment> segs;
+    PvtPlanStats stats;
+    std::string err;
+    ExpectTrue(PlanOk(start, points, opt, segs, stats, err), err.c_str());
+    ExpectTrue(segs.size() > 10, "far start is split along TCP, not one joint chord");
+    const auto kin = KinFromOpt(opt);
+    double ax = 0., ay = 0., az = 0., bx = 0., by = 0., bz = 0.;
+    kin.ForwardTcp(start, ax, ay, az);
+    kin.ForwardTcp(points[0], bx, by, bz);
+    std::vector<double> prev = start;
+    double maxDev = 0.;
+    for (const auto& seg : segs) {
+        std::vector<double> mid(4), end(4);
+        for (int a = 0; a < 4; ++a) {
+            end[static_cast<size_t>(a)] = seg.absPos[static_cast<size_t>(a)];
+            mid[static_cast<size_t>(a)] = 0.5 * (prev[static_cast<size_t>(a)] + end[static_cast<size_t>(a)]);
+        }
+        double mx = 0., my = 0., mz = 0.;
+        kin.ForwardTcp(mid, mx, my, mz);
+        maxDev = std::max(maxDev, DistToChord(mx, my, mz, ax, ay, az, bx, by, bz));
+        prev = end;
+    }
+    std::fprintf(stdout, "  bridge segs=%zu joint-mid TCP deviation from chord=%.3f mm\n", segs.size(), maxDev);
+    ExpectTrue(maxDev < 1.5, "joint chords stay near the TCP straight line");
+}
+
 } // namespace
 
 int main()
@@ -432,6 +488,7 @@ int main()
     TestTcpPathLengthMatchesDistanceOverSpeed();
     TestExtremeMicroSegmentsLikeArcSampling();
     TestRejectsStructuralOverslowWithoutCoalesce();
+    TestApproachFollowsTcpChord();
 
     if (gFail == 0) {
         std::fprintf(stdout, "All PvtTrajectoryPlan tests passed.\n");

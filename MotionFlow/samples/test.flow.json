@@ -21,24 +21,10 @@
       "params": {}
     },
     {
-      "id": "c21f1639",
-      "type": "Traj.Arc3Point",
-      "x": 238,
-      "y": 78,
-      "params": {
-        "axisCount": "4",
-        "p1Json": "[10,0,0,0]",
-        "p2Json": "[0,10,0,0]",
-        "p3Json": "[-10,0,0,0]",
-        "plane": "XY",
-        "stepAngleDeg": "0.1"
-      }
-    },
-    {
       "id": "ac8e65b9",
       "type": "Traj.OutwardNormalAxis",
-      "x": 520,
-      "y": 222,
+      "x": 523,
+      "y": 198,
       "params": {
         "axisCount": "4",
         "pointsJson": "[]",
@@ -104,33 +90,28 @@
       "params": {
         "axisCount": "4",
         "pointsJson": "[]",
-        "inputMode": "joint",
+        "inputMode": "tcp",
         "stepMm": "1"
+      }
+    },
+    {
+      "id": "746af2a0",
+      "type": "Traj.Helix",
+      "x": 260,
+      "y": 100,
+      "params": {
+        "axisCount": "4",
+        "centerJson": "[0,0,0,0]",
+        "radius": "5",
+        "pitch": "0",
+        "turns": "10",
+        "helixAxis": "2",
+        "plane": "XY",
+        "stepAngleDeg": "1"
       }
     }
   ],
   "edges": [
-    {
-      "from": "76a33cd4",
-      "to": "c21f1639",
-      "fromPort": "execOut",
-      "toPort": "execIn",
-      "kind": "exec"
-    },
-    {
-      "from": "c21f1639",
-      "to": "ac8e65b9",
-      "fromPort": "execOut",
-      "toPort": "execIn",
-      "kind": "exec"
-    },
-    {
-      "from": "c21f1639",
-      "to": "ac8e65b9",
-      "fromPort": "pointsJson",
-      "toPort": "pointsIn",
-      "kind": "data"
-    },
     {
       "from": "76a33cd4",
       "to": "47dbe954",
@@ -199,6 +180,27 @@
       "to": "c293a747",
       "fromPort": "pointsJson",
       "toPort": "pointsJson",
+      "kind": "data"
+    },
+    {
+      "from": "76a33cd4",
+      "to": "746af2a0",
+      "fromPort": "execOut",
+      "toPort": "execIn",
+      "kind": "exec"
+    },
+    {
+      "from": "746af2a0",
+      "to": "ac8e65b9",
+      "fromPort": "execOut",
+      "toPort": "execIn",
+      "kind": "exec"
+    },
+    {
+      "from": "746af2a0",
+      "to": "ac8e65b9",
+      "fromPort": "pointsJson",
+      "toPort": "pointsIn",
       "kind": "data"
     }
   ],

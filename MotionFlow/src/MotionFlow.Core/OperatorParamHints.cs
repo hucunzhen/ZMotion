@@ -128,14 +128,161 @@ public static class OperatorParamHints
         "pvt：规划摘要、ZAux_Trigger、MultiMovePvtAbs 分批与各 PVT 段 ticks/pos/axisSpd。\n" +
         "off=关；summary=默认（≤32段全打，更长首末+抽样）；all=更密（≤128段逐段）。";
 
-    public static IReadOnlyList<string> FixedChoices(OperatorParamDef param)
+    /// <summary>下拉项。Value 写入流程；Label 给人看。</summary>
+    public readonly record struct ParamChoice(string Value, string Label)
+    {
+        public override string ToString() => string.IsNullOrEmpty(Label) ? Value : Label;
+    }
+
+    /// <summary>
+    /// 取值个数固定、靠记忆去填的参数。同名在不同算子含义不同时走 <see cref="ChoicesByOperator"/>。
+    /// </summary>
+    private static readonly Dictionary<string, ParamChoice[]> ChoicesByName = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["link"] =
+        [
+            C("monitor", "monitor（经 Monitor）"),
+            C("simulator", "simulator（仿真器网口）"),
+            C("rtsys", "rtsys（RTSys 网口）"),
+            C("ethernet", "ethernet（网口）"),
+            C("local", "local（内存仿真）")
+        ],
+        ["interpMode"] =
+        [
+            C("line", "line（直线）"),
+            C("spaceArc", "spaceArc（立体圆弧）"),
+            C("pvt", "pvt（PVT）")
+        ],
+        ["logCommands"] =
+        [
+            C("off", "off（关）"),
+            C("summary", "summary（摘要）"),
+            C("all", "all（逐段）")
+        ],
+        ["positionSource"] =
+        [
+            C("mpos", "mpos（反馈位置）"),
+            C("dpos", "dpos（指令位置）")
+        ],
+        ["trailSpace"] =
+        [
+            C("joint", "joint（关节）"),
+            C("tcp", "tcp（刀尖）")
+        ],
+        ["inputMode"] =
+        [
+            C("joint", "joint（枢轴）"),
+            C("tcp", "tcp（刀尖）")
+        ],
+        ["speedSpace"] =
+        [
+            C("tcp", "tcp（刀尖速度）"),
+            C("joint", "joint（合成速度）")
+        ],
+        ["plane"] =
+        [
+            C("XY", "XY"),
+            C("YZ", "YZ"),
+            C("ZX", "ZX"),
+            C("XZ", "XZ")
+        ],
+        ["rotAbout"] =
+        [
+            C("X", "X"),
+            C("Y", "Y"),
+            C("Z", "Z")
+        ],
+        ["match"] =
+        [
+            C("all", "all（全部满足）"),
+            C("any", "any（任一满足）")
+        ],
+        ["op"] =
+        [
+            C("eq", "eq（等于）"),
+            C("ne", "ne（不等于）"),
+            C("gt", "gt（大于）"),
+            C("lt", "lt（小于）"),
+            C("ge", "ge（大于等于）"),
+            C("le", "le（小于等于）")
+        ],
+        ["direction"] =
+        [
+            C("1", "1（正向）"),
+            C("-1", "-1（反向）")
+        ],
+        ["expected"] =
+        [
+            C("0", "0（低）"),
+            C("1", "1（高）")
+        ],
+        ["stopInExpected"] =
+        [
+            C("0", "0（低）"),
+            C("1", "1（高）")
+        ],
+        ["level"] =
+        [
+            C("debug", "debug"),
+            C("info", "info"),
+            C("warn", "warn"),
+            C("error", "error")
+        ],
+        ["delimiter"] =
+        [
+            C(",", "逗号 ,"),
+            C(";", "分号 ;"),
+            C("\t", "Tab"),
+            C("|", "竖线 |")
+        ],
+        ["waitComplete"] =
+        [
+            C("", "自动（随追加开关）"),
+            C("true", "true（等到完成）"),
+            C("false", "false（下发后返回）")
+        ]
+    };
+
+    private static readonly Dictionary<(string Op, string Name), ParamChoice[]> ChoicesByOperator = new(StringTupleComparer.Instance)
+    {
+        [("Motion.Simulator.Start", "mode")] =
+        [
+            C("zsimu", "zsimu"),
+            C("rtsys", "rtsys")
+        ],
+        [("Traj.Line", "mode")] =
+        [
+            C("spacing", "spacing（按步长）"),
+            C("count", "count（按点数）")
+        ],
+        [("Motion.WaitEvent", "mode")] =
+        [
+            C("pulse", "pulse（脉冲）"),
+            C("latch", "latch（锁存）")
+        ],
+        [("Motion.WriteDigitalOut", "value")] =
+        [
+            C("0", "0（低）"),
+            C("1", "1（高）")
+        ]
+    };
+
+    private static ParamChoice C(string value, string label) => new(value, label);
+
+    public static IReadOnlyList<ParamChoice> FixedChoices(OperatorDef? op, OperatorParamDef param)
     {
         if (param.Enum is { Count: > 0 })
-            return param.Enum;
+            return param.Enum.Select(v => new ParamChoice(v, v)).ToArray();
+
+        var key = (op?.Type ?? "", param.Name);
+        if (ChoicesByOperator.TryGetValue(key, out var byOp))
+            return byOp;
+        if (ChoicesByName.TryGetValue(param.Name, out var byName))
+            return byName;
 
         var d = param.Default?.Trim();
         if (d is "true" or "false")
-            return ["false", "true"];
+            return [C("false", "false"), C("true", "true")];
 
         return [];
     }
@@ -149,9 +296,9 @@ public static class OperatorParamHints
         if (ByOperator.TryGetValue(key, out var tip))
             return tip;
 
-        var choices = FixedChoices(param);
+        var choices = FixedChoices(op, param);
         if (choices.Count > 0)
-            return $"可选值：{string.Join("、", choices)}";
+            return $"可选值：{string.Join("、", choices.Select(c => c.Label))}";
 
         var head = string.IsNullOrWhiteSpace(param.DisplayName)
             ? param.Name

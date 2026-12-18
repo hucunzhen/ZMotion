@@ -128,30 +128,32 @@ public partial class OperatorConfigPage : ContentPage
 
     private void AppendParamEditor(OperatorDef? def, OperatorParamDef p, string paramText)
     {
-        var choices = OperatorParamHints.FixedChoices(p);
+        var choices = OperatorParamHints.FixedChoices(def, p).ToList();
         if (choices.Count > 0)
         {
-            var list = choices.ToList();
             var normalized = paramText.Trim();
-            var matchIdx = list.FindIndex(x => string.Equals(x, normalized, StringComparison.OrdinalIgnoreCase));
+            var matchIdx = choices.FindIndex(x =>
+                string.Equals(x.Value, normalized, StringComparison.OrdinalIgnoreCase));
             if (matchIdx < 0 && !string.IsNullOrEmpty(normalized))
             {
-                list.Insert(0, normalized);
+                choices.Insert(0, new OperatorParamHints.ParamChoice(normalized, normalized));
                 matchIdx = 0;
             }
             else if (matchIdx < 0)
                 matchIdx = 0;
 
-            var picker = new Picker();
-            foreach (var item in list)
-                picker.Items.Add(item);
-            picker.SelectedIndex = Math.Clamp(matchIdx, 0, list.Count - 1);
+            var picker = new Picker
+            {
+                ItemsSource = choices,
+                SelectedIndex = Math.Clamp(matchIdx, 0, choices.Count - 1),
+                HorizontalOptions = LayoutOptions.Fill
+            };
             var tip = OperatorParamHints.TooltipText(def, p);
             ToolTipProperties.SetText(picker, tip);
             FieldsPanel.Children.Add(picker);
             _readParamValue[p.Name] = () =>
-                picker.SelectedIndex >= 0 && picker.SelectedIndex < picker.Items.Count
-                    ? picker.Items[picker.SelectedIndex]
+                picker.SelectedItem is OperatorParamHints.ParamChoice selected
+                    ? selected.Value
                     : paramText;
             return;
         }

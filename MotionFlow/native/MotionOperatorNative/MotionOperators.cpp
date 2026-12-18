@@ -196,12 +196,17 @@ std::string FlowGlobalOrNodeParam(const FlowOperatorContext* ctx, const FlowNode
 {
     const auto& app = MotionAppConfig::Instance();
     std::string fromApp = def;
-    if (strcmp(key, "toolOffsetJson") == 0)
+    // 刀尖偏置、旋转轴、旋转方向只认 PlatformConfig（motion.toolOffsetJson / rotAxis / rotAbout）。
+    if (strcmp(key, "toolOffsetJson") == 0) {
         app.ToolOffsetJson(fromApp);
-    else if (strcmp(key, "rotAxis") == 0)
-        fromApp = std::to_string(app.ToolRotAxis());
-    else if (strcmp(key, "rotAbout") == 0)
+        return fromApp;
+    }
+    if (strcmp(key, "rotAxis") == 0)
+        return std::to_string(app.ToolRotAxis());
+    if (strcmp(key, "rotAbout") == 0) {
         app.ToolRotAbout(fromApp);
+        return fromApp;
+    }
 
     std::string found;
     if (ctx && ctx->flowGlobals && FindParamIgnoreCase(*ctx->flowGlobals, key, found) &&
@@ -220,7 +225,7 @@ bool LoadTcpKinFromFlow(const FlowOperatorContext* ctx, const FlowNode& node, Tc
     kin.rotAbout = ra.empty() ? 'Z' : static_cast<char>(std::toupper(static_cast<unsigned char>(ra[0])));
     if (!ParseOffsetJson(FlowGlobalOrNodeParam(ctx, node, "toolOffsetJson", "[0,0,0]"), kin.offsetX, kin.offsetY,
             kin.offsetZ)) {
-        err = "invalid toolOffsetJson (flow globals)";
+        err = "invalid toolOffsetJson (motion config)";
         return false;
     }
     return true;

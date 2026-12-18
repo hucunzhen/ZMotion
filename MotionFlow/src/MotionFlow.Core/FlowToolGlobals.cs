@@ -3,7 +3,7 @@ using MotionFlow.Interop;
 
 namespace MotionFlow.Core;
 
-/// <summary>流程 JSON 可选覆盖；默认以 PlatformConfig（motion.*）为准。</summary>
+/// <summary>刀尖偏置、旋转轴、旋转方向只读 PlatformConfig 的 motion.*，流程 JSON 不覆盖。</summary>
 public sealed class FlowGlobals
 {
     public const string ToolOffsetJsonKey = "toolOffsetJson";

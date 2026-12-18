@@ -14,15 +14,11 @@ public sealed class TcpOffsetKinematics4
     public int RotAxis { get; private init; } = 3;
     public char RotAbout { get; private init; } = 'Z';
 
+    /// <summary>刀尖几何只读 PlatformConfig 的 motion.toolOffsetJson / rotAxis / rotAbout。</summary>
     public static bool TryFromDocument(FlowDocument? doc, out TcpOffsetKinematics4 kin)
     {
-        if (doc is null)
-        {
-            var dict = new Dictionary<string, string>(StringComparer.Ordinal);
-            FlowGlobals.MergePlatformConfigToolInto(dict);
-            return TryFromFlowParams(dict, out kin);
-        }
-        var p = doc.Globals.ToDictionary();
+        _ = doc;
+        var p = new Dictionary<string, string>(StringComparer.Ordinal);
         FlowGlobals.MergePlatformConfigToolInto(p);
         return TryFromFlowParams(p, out kin);
     }
