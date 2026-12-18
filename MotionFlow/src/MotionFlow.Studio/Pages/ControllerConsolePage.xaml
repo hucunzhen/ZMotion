@@ -86,7 +86,7 @@
               <Entry x:Name="HomeAxisEntry" Grid.Row="0" Grid.Column="1" Text="0" Keyboard="Numeric"/>
               <Label Grid.Row="0" Grid.Column="2" Text="模式" VerticalOptions="Center"/>
               <Entry x:Name="HomeModeEntry" Grid.Row="0" Grid.Column="3" Text="0" Keyboard="Numeric"/>
-              <Label Grid.Row="0" Grid.Column="4" Text="速度" VerticalOptions="Center"/>
+              <Label Grid.Row="0" Grid.Column="4" Text="速度(mm/s)" VerticalOptions="Center"/>
               <Entry x:Name="HomeSpeedEntry" Grid.Row="0" Grid.Column="5" Text="50" Keyboard="Numeric"/>
               <Button Grid.Row="0" Grid.Column="6" Text="回原点" Style="{StaticResource AccentButton}"
                       VerticalOptions="Center" Clicked="OnHome"/>
@@ -103,7 +103,7 @@
               <Entry x:Name="MoveAxisEntry" Grid.Row="0" Grid.Column="1" Text="0" Keyboard="Numeric"/>
               <Label Grid.Row="0" Grid.Column="2" Text="位置" VerticalOptions="Center"/>
               <Entry x:Name="MovePosEntry" Grid.Row="0" Grid.Column="3" Text="0" FontFamily="Consolas"/>
-              <Label Grid.Row="1" Grid.Column="0" Text="速度" VerticalOptions="Center"/>
+              <Label Grid.Row="1" Grid.Column="0" Text="速度(mm/s)" VerticalOptions="Center"/>
               <Entry x:Name="MoveSpeedEntry" Grid.Row="1" Grid.Column="1" Text="100" FontFamily="Consolas"/>
               <Button Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Text="绝对移动" Clicked="OnMoveAbs"/>
             </Grid>

@@ -2,7 +2,6 @@
 
 #include <cmath>
 #include <cctype>
-#include <sstream>
 
 namespace {
 
@@ -19,6 +18,8 @@ void SkipWs(const std::string& s, size_t& i)
         ++i;
 }
 
+} // namespace
+
 bool ParseFlatArray(const std::string& json, std::vector<double>& out)
 {
     out.clear();
@@ -31,7 +32,7 @@ bool ParseFlatArray(const std::string& json, std::vector<double>& out)
         SkipWs(json, i);
         if (i < json.size() && json[i] == ']') {
             ++i;
-            return !out.empty();
+            return true;
         }
         size_t start = i;
         while (i < json.size() && json[i] != ',' && json[i] != ']')
@@ -49,8 +50,6 @@ bool ParseFlatArray(const std::string& json, std::vector<double>& out)
     }
     return false;
 }
-
-} // namespace
 
 void TcpOffsetKinematics4::RotatedOffset(double thetaDeg, double& ox, double& oy, double& oz) const
 {
@@ -110,6 +109,30 @@ double TcpOffsetKinematics4::TcpDistance(const std::vector<double>& a, const std
     const double dy = by - ay;
     const double dz = bz - az;
     return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+double TcpOffsetKinematics4::TcpSynthesisLengthMm(const std::vector<double>& from, const std::vector<double>& to,
+    int axisCount) const
+{
+    if (axisCount <= 0)
+        return 0.;
+    double sumSq = 0.;
+    for (int i = 0; i < axisCount; ++i) {
+        if (i == rotAxis) {
+            std::vector<double> rotTo = from;
+            if (rotTo.size() < to.size())
+                rotTo.resize(to.size(), 0.);
+            if (static_cast<int>(rotTo.size()) <= i)
+                rotTo.resize(static_cast<size_t>(i) + 1, 0.);
+            rotTo[static_cast<size_t>(i)] = Row(to, i);
+            const double dTcp = TcpDistance(from, rotTo);
+            sumSq += dTcp * dTcp;
+        } else {
+            const double d = Row(to, i) - Row(from, i);
+            sumSq += d * d;
+        }
+    }
+    return std::sqrt(sumSq);
 }
 
 bool ParseOffsetJson(const std::string& json, double& ox, double& oy, double& oz)

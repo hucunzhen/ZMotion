@@ -12,6 +12,7 @@ public static class ReadAxesHistorySync
         int TrailWindow,
         int AckTotal,
         int Version,
+        int SamplePeriodMs,
         IReadOnlyList<PosePoint> NewPoses,
         string LatestAxesJson);
 
@@ -33,6 +34,9 @@ public static class ReadAxesHistorySync
                 ? ai
                 : total;
             var version = root.TryGetProperty("version", out var v) && v.TryGetInt32(out var vi) ? vi : 0;
+            var samplePeriodMs = root.TryGetProperty("samplePeriodMs", out var sp) && sp.TryGetInt32(out var spi)
+                ? spi
+                : 0;
             var poses = new List<PosePoint>();
             if (root.TryGetProperty("poses", out var arr) && arr.ValueKind == JsonValueKind.Array)
             {
@@ -62,7 +66,7 @@ public static class ReadAxesHistorySync
             if (root.TryGetProperty("latestAxes", out var latestEl))
                 latest = latestEl.GetRawText();
 
-            result = new Result(total, trailWindow, ackTotal, version, poses, latest);
+            result = new Result(total, trailWindow, ackTotal, version, samplePeriodMs, poses, latest);
             return true;
         }
         catch (JsonException)

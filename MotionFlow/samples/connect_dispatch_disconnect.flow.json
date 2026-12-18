@@ -23,7 +23,7 @@
     },
     {
       "id": "dispatch1",
-      "type": "Motion.DispatchPath",
+      "type": "Motion.DispatchPathSync",
       "params": {
         "axisCount": "4",
         "speed": "100",

@@ -6,6 +6,8 @@
 | [上位机软件设计.md](上位机软件设计.md) | 架构、HAL、实施路线 ①–⑦、现场避坑、急停、Flow vs BAS、与代码对照 |
 | [VERSIONING.md](VERSIONING.md) | 版本号与发版流程 |
 | [OPERATOR_EXCEPTIONS.md](OPERATOR_EXCEPTIONS.md) | 允许在 C# 实现的算子例外（默认禁止） |
+| [tcp-trajectory-pvt-pipeline.md](tcp-trajectory-pvt-pipeline.md) | **TCP 轨迹 → 逆解关节 → PVT 下发 → 刀尖正解** 设计与问题 |
+| [tcp-speed-setforce-and-measurement.md](tcp-speed-setforce-and-measurement.md) | 刀尖 `speed`、SetForceSpeed（line/SP）、ReadAxes 测速 |
 
 思维导图：仓库根目录 [`上位机软件设计.xmind`](../上位机软件设计.xmind)。  
 用脚本刷新导图中「实施路线」「现场避坑」两枝：

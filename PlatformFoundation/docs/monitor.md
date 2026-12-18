@@ -55,6 +55,8 @@
 - `monitor.limitsEnabled`：是否展开 `limitAxes`×`limitFields` 限位采集（默认 true）
 - **配置加载**：`PlatformMonitor` 通过 `PlatformConfig.dll`（`PCFG_ApplyConfigPath` / `PCFG_Load`）读 `appsettings.json`，路径解析与 Studio/配置编辑器一致（`ZMOTION_CONFIG_ROOT`、`PLATFORM_FOUNDATION_HOME`、安装目录 `config\`、可传 `--config`）。`ReloadConfig` 会 `LoadSettings` 全量重载（含 `motion.*`、采集目录、事件）；Viewer 可把当前 `appsettings` 路径随 `PmonReloadConfigPayload` 下发
 - 管道命令 `ReloadConfig` / `SetSampleCatalogEnabled`：运行中重载 JSON 或切换 catalog 条目采集（见 `PmonCmd`）
+- **运动独占（快照 v5）**：`AcquireExclusive`（20）/ `ReleaseExclusive`（21）/ `ForceReleaseExclusive`（22）。无租约时运动令与现网兼容；有租约时管道头须带 `leaseToken`。快照字段 `exclusiveHolderLabel` / `exclusiveHolderPid` / `exclusiveHolderProcess` 供监视器展示；`rc=30` token 不符，`rc=31` 已被他人占用
+- **`DispatchPath`（19）**：`PMON_Client_DispatchPath` / `PMON_Client_DispatchPathBuffer` — 客户端将点列写入共享内存 `Local\PlatformFoundation.Monitor.DispatchPath.v1`，Monitor 在进程内下发 ZMotion（sync `MoveAbs` / 连续 `MoveAbsSp` / `MSpherical(Sp)`），支持 `line`/`spaceArc`、TCP 段速、`rotaryUnwrap`、buffer 链式 `append`
 - `paths.zauxDllDir` / `paths.rtsysHome`：zauxdll 搜索路径
 
 ### monitor.samples 项

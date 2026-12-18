@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MotionFlow.Interop\MotionFlow.Interop.csproj" />
+    <ProjectReference Include="..\..\..\PlatformFoundation\src\PlatformFoundation.Logging\PlatformFoundation.Logging.csproj" />
   </ItemGroup>
 </Project>

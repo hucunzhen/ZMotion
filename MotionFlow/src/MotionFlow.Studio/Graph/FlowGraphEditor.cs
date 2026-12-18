@@ -25,11 +25,23 @@ public sealed class FlowGraphEditor
     /// <summary>运行中 ReadAxes 节点下方实时轴读数（图例行）。</summary>
     public Func<string, IReadOnlyList<string>>? LiveLegendLines { get; set; }
 
+    /// <summary>画布视图缩放（命中与绘制共用）。</summary>
+    public float ViewZoom { get; set; } = 1f;
+
+    /// <summary>视图平移（屏幕像素，先于缩放应用）。</summary>
+    public float ViewPanX { get; set; }
+
+    public float ViewPanY { get; set; }
+
     public void Invalidate() => Invalidated?.Invoke();
 
     public void Draw(ICanvas canvas, RectF _)
     {
         canvas.Antialias = true;
+        canvas.SaveState();
+        canvas.Translate(ViewPanX, ViewPanY);
+        canvas.Scale(ViewZoom, ViewZoom);
+
         canvas.FillColor = Color.FromArgb("#E8ECF0");
         canvas.FillRectangle(0, 0, 2400, 1400);
 
@@ -60,6 +72,8 @@ public sealed class FlowGraphEditor
 
         foreach (var node in Document.Nodes)
             DrawNode(canvas, node);
+
+        canvas.RestoreState();
     }
 
     private static void DrawBezier(ICanvas canvas, GfxPoint a, GfxPoint b)

@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:MotionFlow.Studio.Controls"
+             xmlns:core="clr-namespace:MotionFlow.Core;assembly=MotionFlow.Core"
              xmlns:services="clr-namespace:MotionFlow.Studio.Services"
              x:Class="MotionFlow.Studio.MainPage"
              BackgroundColor="{StaticResource PageBg}">
@@ -12,6 +13,7 @@
                 <Label Text="MotionFlow" FontSize="18" FontAttributes="Bold" VerticalOptions="Center" Margin="0,0,12,0"/>
                 <Button Text="新建" Clicked="OnNewFlow"/>
                 <Button Text="打开" Clicked="OnOpenFlow"/>
+                <Button Text="打开目录" Clicked="OnOpenFlowFolder"/>
                 <Button Text="保存" Clicked="OnSaveFlow"/>
                 <Button Text="操作台" Clicked="OnOpenOperatorConsole"/>
                 <Button Text="监视器" Clicked="OnOpenMonitorViewer"/>
@@ -25,11 +27,34 @@
             </HorizontalStackLayout>
         </ScrollView>
 
-        <Grid Grid.Row="1" ColumnDefinitions="220,*" ColumnSpacing="8">
+        <Grid Grid.Row="1" ColumnDefinitions="260,*" ColumnSpacing="8">
             <Border Grid.Column="0" StrokeThickness="0" BackgroundColor="{StaticResource PanelBg}" StrokeShape="RoundRectangle 6" Padding="8">
-                <Grid RowDefinitions="Auto,100,Auto,*" RowSpacing="6">
-                    <Label Grid.Row="0" Text="最近流程" FontAttributes="Bold"/>
-                    <CollectionView Grid.Row="1" x:Name="RecentFlowsView" SelectionMode="Single"
+                <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,72,Auto,*" RowSpacing="6">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                        <Label Grid.Column="0" Text="流程目录" FontAttributes="Bold" VerticalOptions="Center"/>
+                        <Button Grid.Column="1" Text="复制" x:Name="CopyFlowInFolderButton" Padding="8,2"
+                                IsEnabled="False" Clicked="OnCopyFlowInFolder"/>
+                        <Button Grid.Column="2" Text="删除" x:Name="DeleteFlowInFolderButton" Padding="8,2"
+                                IsEnabled="False" Clicked="OnDeleteFlowInFolder"/>
+                    </Grid>
+                    <Button Grid.Row="1" Text="选择目录…" Clicked="OnOpenFlowFolder" Padding="6,4"/>
+                    <Label Grid.Row="2" x:Name="FlowFolderLabel" Text="未选择目录" FontSize="10"
+                           TextColor="{StaticResource Muted}" LineBreakMode="TailTruncation"/>
+                    <CollectionView Grid.Row="3" x:Name="FlowFolderView" SelectionMode="Single"
+                                    SelectionChanged="OnFlowFolderFlowSelected">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="services:FlowDirectoryEntry">
+                                <Label Text="{Binding FileName}" Padding="4,8" FontSize="13"
+                                       LineBreakMode="TailTruncation"
+                                       ToolTipProperties.Text="{Binding FullPath}"/>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                        <CollectionView.EmptyView>
+                            <Label Text="此目录暂无流程 (.json)" FontSize="12" TextColor="{StaticResource Muted}" Padding="4"/>
+                        </CollectionView.EmptyView>
+                    </CollectionView>
+                    <Label Grid.Row="4" Text="最近流程" FontAttributes="Bold"/>
+                    <CollectionView Grid.Row="5" x:Name="RecentFlowsView" SelectionMode="Single"
                                     SelectionChanged="OnRecentFlowSelected">
                         <CollectionView.ItemTemplate>
                             <DataTemplate x:DataType="services:RecentFlowEntry">
@@ -44,8 +69,8 @@
                             <Label Text="暂无记录" FontSize="12" TextColor="{StaticResource Muted}" Padding="4"/>
                         </CollectionView.EmptyView>
                     </CollectionView>
-                    <Label Grid.Row="2" Text="算子库" FontAttributes="Bold" Margin="0,4,0,0"/>
-                    <CollectionView Grid.Row="3" x:Name="CatalogView" SelectionMode="Single"
+                    <Label Grid.Row="6" Text="算子库（拖到右侧画布）" FontAttributes="Bold" Margin="0,4,0,0"/>
+                    <CollectionView Grid.Row="7" x:Name="CatalogView" SelectionMode="Single"
                                     IsGrouped="True"
                                     SelectionChanged="OnCatalogSelectionChanged">
                         <CollectionView.GroupHeaderTemplate>
@@ -55,9 +80,13 @@
                             </DataTemplate>
                         </CollectionView.GroupHeaderTemplate>
                         <CollectionView.ItemTemplate>
-                            <DataTemplate x:DataType="{x:Null}">
+                            <DataTemplate x:DataType="core:OperatorDef">
                                 <Label Text="{Binding DisplayName}" Padding="8,6,4,6" FontSize="14"
-                                       ToolTipProperties.Text="{Binding TooltipText}"/>
+                                       ToolTipProperties.Text="{Binding TooltipText}">
+                                    <Label.GestureRecognizers>
+                                        <DragGestureRecognizer DragStarting="OnCatalogDragStarting"/>
+                                    </Label.GestureRecognizers>
+                                </Label>
                             </DataTemplate>
                         </CollectionView.ItemTemplate>
                     </CollectionView>

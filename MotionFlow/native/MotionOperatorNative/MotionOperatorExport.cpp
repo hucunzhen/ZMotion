@@ -256,12 +256,12 @@ MOTION_API const char* MOTION_ReadAxesHistory_Sync(const char* nodeIdUtf8, size_
         NativeAppLogError("ReadAxesHistory",
             std::string("sync exception node=") + (nodeIdUtf8 ? nodeIdUtf8 : "") + " cursor=" +
                 std::to_string(cursor) + " what=" + ex.what());
-        g_tlsReadAxesHistorySync = "{\"total\":0,\"trailWindow\":0,\"ackTotal\":0,\"version\":0,\"poses\":[],"
+        g_tlsReadAxesHistorySync = "{\"total\":0,\"trailWindow\":0,\"ackTotal\":0,\"version\":0,\"samplePeriodMs\":0,\"poses\":[],"
                                    "\"latestAxes\":[]}";
     } catch (...) {
         NativeAppLogError("ReadAxesHistory",
             std::string("sync unknown exception node=") + (nodeIdUtf8 ? nodeIdUtf8 : ""));
-        g_tlsReadAxesHistorySync = "{\"total\":0,\"trailWindow\":0,\"ackTotal\":0,\"version\":0,\"poses\":[],"
+        g_tlsReadAxesHistorySync = "{\"total\":0,\"trailWindow\":0,\"ackTotal\":0,\"version\":0,\"samplePeriodMs\":0,\"poses\":[],"
                                    "\"latestAxes\":[]}";
     }
     return g_tlsReadAxesHistorySync.c_str();

@@ -373,7 +373,8 @@ void RecordOutputs(const FlowNode& node, int rc, PortOutputStore& portOutputs, c
     auto& outs = portOutputs[node.id];
     if (node.type == "Motion.Connect")
         outs["session"] = PortPayload::FromJson(board.LastMessage());
-    else if (node.type == "Motion.DispatchPath" || node.type == "Motion.DispatchPathBuffer")
+    else if (node.type == "Motion.DispatchPath" || node.type == "Motion.DispatchPathSync" ||
+             node.type == "Motion.DispatchPathBuffer")
         outs["result"] = PortPayload::FromJson(board.LastMessage());
     else if (node.type == "Motion.ReadAxes")
         outs["axisDataJson"] = PortPayload::FromJson(board.LastAxisDataJson());
@@ -825,16 +826,13 @@ MotionFlowRunReport FlowEngine::Run(FlowRunControl* control)
             return rr;
         }
 
-        std::vector<std::future<int>> futures;
-        futures.reserve(wave.size());
-        for (const auto& id : wave)
-            futures.push_back(std::async(std::launch::async, [&, id]() { return executeOne(id); }));
-
+        // 同波禁止 std::async 并行：算子共用 MotionBoard::LastPointSeries，并行时后执行的 clear
+        // 会使先完成的 Traj 在 RecordOutputs 时点列为空（HelixFourthAxis 报 pointsJson empty）。
         int waveRc = 0;
         bool stoppedWave = false;
-        for (size_t i = 0; i < wave.size(); ++i) {
-            const int rc = futures[i].get();
-            done.insert(wave[i]);
+        for (const auto& id : wave) {
+            const int rc = executeOne(id);
+            done.insert(id);
             if (isUserStopRc(rc)) {
                 stoppedWave = true;
                 if (waveRc == 0)
@@ -842,7 +840,7 @@ MotionFlowRunReport FlowEngine::Run(FlowRunControl* control)
             } else if (rc != 0 && waveRc == 0)
                 waveRc = rc;
             for (const auto& e : doc_.edges) {
-                if (!IsExecEdge(e) || e.from != wave[i])
+                if (!IsExecEdge(e) || e.from != id)
                     continue;
                 if (!ExecSuccessorActive(e, nodeMap, branchTaken)) {
                     skipExecSubtree(e.to);
@@ -853,8 +851,7 @@ MotionFlowRunReport FlowEngine::Run(FlowRunControl* control)
         }
         if (stoppedWave || userStopped()) {
             rr.stoppedByUser = true;
-            if (rr.lastError.empty())
-                rr.lastError = "flow stopped by user";
+            rr.lastError = "flow stopped by user";
             break;
         }
         if (waveRc != 0) {

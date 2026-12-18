@@ -45,7 +45,7 @@ public sealed class FlowDocument
                 new FlowNode
                 {
                     Id = Guid.NewGuid().ToString("N")[..8],
-                    Type = "Motion.DispatchPath",
+                    Type = "Motion.DispatchPathSync",
                     X = 320,
                     Y = 120,
                     Params = new Dictionary<string, string>
@@ -65,7 +65,8 @@ public sealed class FlowDocument
                     {
                         ["axisCount"] = "4",
                         ["includeVelocity"] = "false",
-                        ["refreshMs"] = "1000"
+                        ["refreshMs"] = "100",
+                        ["tcpSpeedWindowMs"] = "400"
                     }
                 },
                 new FlowNode

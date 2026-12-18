@@ -22,6 +22,12 @@ public partial class FlowGraphView : ContentView
     private string? _openConfigAfterReleaseNodeId;
     private DateTime _lastLiveGraphInvalidate = DateTime.MinValue;
     private DateTime _lastEdgeContextMenuUtc = DateTime.MinValue;
+    private bool _rightPanActive;
+    private GfxPoint _lastPanScreen;
+    private bool _rightPanMoved;
+#if WINDOWS
+    private bool _winWheelHooked;
+#endif
 
     public event Action<string>? RequestOpenConfig;
     public event Action<FlowEdge>? RequestOpenEdgeData;
@@ -43,7 +49,33 @@ public partial class FlowGraphView : ContentView
         var rightTap = new TapGestureRecognizer { Buttons = ButtonsMask.Secondary };
         rightTap.Tapped += OnRightTapped;
         GraphCanvas.GestureRecognizers.Add(rightTap);
+
+        var drop = new DropGestureRecognizer();
+        drop.DragOver += OnGraphDragOver;
+        drop.Drop += OnGraphDrop;
+        GraphCanvas.GestureRecognizers.Add(drop);
+        GraphCanvas.HandlerChanged += OnGraphCanvasHandlerChanged;
     }
+
+#if WINDOWS
+    private void OnGraphCanvasHandlerChanged(object? sender, EventArgs e)
+    {
+        if (_winWheelHooked)
+            return;
+        if (GraphCanvas.Handler?.PlatformView is not Microsoft.UI.Xaml.UIElement el)
+            return;
+        el.PointerWheelChanged += OnWinPointerWheelChanged;
+        _winWheelHooked = true;
+    }
+
+    private void OnWinPointerWheelChanged(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        var el = (Microsoft.UI.Xaml.UIElement)sender;
+        var pt = e.GetCurrentPoint(el);
+        ApplyWheelZoom(pt.Properties.MouseWheelDelta, new Point(pt.Position.X, pt.Position.Y));
+        e.Handled = true;
+    }
+#endif
 
     public void Bind(FlowEditorContext context, Func<OperatorDef?> getCatalogSelection)
     {
@@ -66,8 +98,31 @@ public partial class FlowGraphView : ContentView
 
     private Func<OperatorDef?>? _getCatalog;
 
-    private GfxPoint ToWorld(Point pos)
+    private GfxPoint ScreenWithScroll(Point pos)
         => new((float)(pos.X + GraphScroll.ScrollX), (float)(pos.Y + GraphScroll.ScrollY));
+
+    private GfxPoint ToWorld(Point pos)
+    {
+        var s = ScreenWithScroll(pos);
+        var z = Math.Max(_editor.ViewZoom, 0.05f);
+        return new GfxPoint((s.X - _editor.ViewPanX) / z, (s.Y - _editor.ViewPanY) / z);
+    }
+
+    private void ApplyWheelZoom(int wheelDelta, Point posOnCanvas)
+    {
+        if (wheelDelta == 0)
+            return;
+        var s = ScreenWithScroll(posOnCanvas);
+        var z0 = Math.Max(_editor.ViewZoom, 0.05f);
+        var wx = (s.X - _editor.ViewPanX) / z0;
+        var wy = (s.Y - _editor.ViewPanY) / z0;
+        var factor = wheelDelta > 0 ? 1.12f : 1f / 1.12f;
+        var z1 = Math.Clamp(z0 * factor, 0.25f, 4f);
+        _editor.ViewZoom = z1;
+        _editor.ViewPanX = s.X - wx * z1;
+        _editor.ViewPanY = s.Y - wy * z1;
+        GraphCanvas.Invalidate();
+    }
 
     private GfxPoint ToWorld(TappedEventArgs e)
     {
@@ -93,12 +148,17 @@ public partial class FlowGraphView : ContentView
         if (IsSecondaryPointer(e))
         {
             _pointerDown = false;
+            _rightPanActive = true;
+            _rightPanMoved = false;
+            _lastPanScreen = ScreenWithScroll(e.GetPosition(GraphCanvas) ?? new Point(0, 0));
             _suppressEdgeOpen = true;
             _openConfigAfterReleaseNodeId = null;
+            _editor.CancelLinkDrag();
             return;
         }
 
         _pointerDown = true;
+        _rightPanActive = false;
         var world = ToWorld(e);
         _pressWorld = world;
         _suppressEdgeOpen = false;
@@ -121,6 +181,23 @@ public partial class FlowGraphView : ContentView
 
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
+        if (_rightPanActive)
+        {
+            var screen = ScreenWithScroll(e.GetPosition(GraphCanvas) ?? new Point(0, 0));
+            var dx = screen.X - _lastPanScreen.X;
+            var dy = screen.Y - _lastPanScreen.Y;
+            _lastPanScreen = screen;
+            if (Math.Abs(dx) > 0.5f || Math.Abs(dy) > 0.5f)
+            {
+                _rightPanMoved = true;
+                _editor.ViewPanX += dx;
+                _editor.ViewPanY += dy;
+                GraphCanvas.Invalidate();
+            }
+
+            return;
+        }
+
         var world = ToWorld(e);
         if (!_pointerDown)
         {
@@ -168,8 +245,11 @@ public partial class FlowGraphView : ContentView
 
     private void OnPointerReleased(object? sender, PointerEventArgs e)
     {
-        if (IsSecondaryPointer(e))
+        if (IsSecondaryPointer(e) || _rightPanActive)
         {
+            if (_rightPanMoved)
+                _lastEdgeContextMenuUtc = DateTime.UtcNow;
+            _rightPanActive = false;
             _pointerDown = false;
             _openConfigAfterReleaseNodeId = null;
             return;
@@ -226,6 +306,12 @@ public partial class FlowGraphView : ContentView
 
     private void OnPointerExited(object? sender, PointerEventArgs e)
     {
+        if (_rightPanActive)
+        {
+            _rightPanActive = false;
+            return;
+        }
+
         if (!_pointerDown)
             return;
         _pointerDown = false;
@@ -236,8 +322,11 @@ public partial class FlowGraphView : ContentView
 
     private async void OnRightTapped(object? sender, TappedEventArgs e)
     {
+        if (_rightPanMoved)
+            return;
         _lastEdgeContextMenuUtc = DateTime.UtcNow;
         _pointerDown = false;
+        _rightPanActive = false;
         _suppressEdgeOpen = true;
         _openConfigAfterReleaseNodeId = null;
         _editor.CancelLinkDrag();
@@ -260,6 +349,28 @@ public partial class FlowGraphView : ContentView
     }
 
     public void SetCatalogSelection(OperatorDef? def) => _catalogSelection = def;
+
+    private void OnGraphDragOver(object? sender, DragEventArgs e)
+    {
+        if (e.Data.Properties.ContainsKey(OperatorDragDrop.OperatorTypeKey))
+            e.AcceptedOperation = DataPackageOperation.Copy;
+    }
+
+    private void OnGraphDrop(object? sender, DropEventArgs e)
+    {
+        if (_ctx is null)
+            return;
+        if (!e.Data.Properties.TryGetValue(OperatorDragDrop.OperatorTypeKey, out var raw) ||
+            raw is not string type)
+            return;
+        var def = _ctx.FindOperator(type);
+        if (def is null)
+            return;
+        var pos = e.GetPosition(GraphCanvas) ?? new Point(0, 0);
+        var world = ToWorld(pos);
+        _editor.AddNode(def, Math.Max(0, world.X - 70), Math.Max(0, world.Y - 24));
+        e.Handled = true;
+    }
 
     private void OnAddFromCatalog(object? sender, EventArgs e)
     {

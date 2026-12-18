@@ -672,8 +672,6 @@ bool TrajHelix(const FlowNode& node, MotionBoard& board, std::string& err)
     const double pitch = ParseDouble(Param(node, "pitch"), 2.0);
     const double turns = std::max(ParseDouble(Param(node, "turns"), 1.0), 0.01);
     const double stepDeg = std::max(ParseDouble(Param(node, "stepAngleDeg"), 5.0), 0.1);
-    const int normalAxis = ParseInt(Param(node, "normalAxis"), 3);
-    const double normalOffsetDeg = ParseDouble(Param(node, "normalOffsetDeg"), 0.0);
     const double thetaEnd = turns * 2.0 * kPi;
     const double step = stepDeg * kPi / 180.0;
     std::vector<std::vector<double>> out;
@@ -684,13 +682,83 @@ bool TrajHelix(const FlowNode& node, MotionBoard& board, std::string& err)
         p[static_cast<size_t>(ay)] = cy + radius * std::sin(th);
         if (helixAxis >= 0 && helixAxis < axisCount)
             p[static_cast<size_t>(helixAxis)] = z0 + pitch * th / (2.0 * kPi);
-        if (normalAxis >= 0 && normalAxis < axisCount) {
-            const double normalDeg = th * 180.0 / kPi + normalOffsetDeg;
-            p[static_cast<size_t>(normalAxis)] = normalDeg;
-        }
         out.push_back(std::move(p));
     }
     return EmitSuccess(board, out, "Traj.Helix");
+}
+
+bool TrajOutwardNormalAxis(const FlowNode& node, MotionBoard& board, std::string& err)
+{
+    std::vector<std::vector<double>> pts;
+    if (!ResolvePointsForTraj(node, pts, err))
+        return false;
+    if (pts.empty()) {
+        const bool hasWire = gTrajOperatorCtx && gTrajOperatorCtx->wiredInputs &&
+            (gTrajOperatorCtx->wiredInputs->count("pointsIn") ||
+                gTrajOperatorCtx->wiredInputs->count("pointsJson"));
+        err = hasWire ? "upstream points empty (Arc/Helix output missing; parallel exec race if Native not updated)"
+                      : "pointsJson empty; wire pointsIn from Traj output or fill pointsJson";
+        return false;
+    }
+
+    const int axisCount = std::max(ParseInt(Param(node, "axisCount"), 4), static_cast<int>(pts[0].size()));
+    const int normalAxis = ParseInt(Param(node, "normalAxis"), 3);
+    const double normalOffsetDeg = ParseDouble(Param(node, "normalOffsetDeg"), 0.0);
+    constexpr int kAx = 0;
+    constexpr int kAy = 1;
+
+    const size_t n = pts.size();
+    std::vector<double> rawRad(n, 0.0);
+    for (size_t i = 0; i < n; ++i) {
+        PadRow(pts[i], axisCount);
+        double tx = 0.0;
+        double ty = 0.0;
+        if (n == 1) {
+            tx = 1.0;
+            ty = 0.0;
+        } else if (i == 0) {
+            tx = pts[1][kAx] - pts[0][kAx];
+            ty = pts[1][kAy] - pts[0][kAy];
+        } else if (i + 1 == n) {
+            tx = pts[i][kAx] - pts[i - 1][kAx];
+            ty = pts[i][kAy] - pts[i - 1][kAy];
+        } else {
+            tx = pts[i + 1][kAx] - pts[i - 1][kAx];
+            ty = pts[i + 1][kAy] - pts[i - 1][kAy];
+        }
+        const double len = std::hypot(tx, ty);
+        if (len < 1e-12) {
+            if (i > 0)
+                rawRad[i] = rawRad[i - 1];
+            else if (n > 1)
+                rawRad[i] = std::atan2(pts[i][kAy], pts[i][kAx]);
+            else
+                rawRad[i] = 0.0;
+            continue;
+        }
+        tx /= len;
+        ty /= len;
+        // 平面内曲线外法向（相对切向逆时针 90°），与圆柱螺旋线 CCW 外法向一致
+        rawRad[i] = std::atan2(-tx, ty);
+    }
+
+    double thAccum = rawRad[0];
+    double prevRaw = rawRad[0];
+    for (size_t i = 0; i < n; ++i) {
+        if (i > 0) {
+            double raw = rawRad[i];
+            double d = raw - prevRaw;
+            if (d > kPi)
+                d -= 2.0 * kPi;
+            if (d < -kPi)
+                d += 2.0 * kPi;
+            thAccum += d;
+            prevRaw = raw;
+        }
+        if (normalAxis >= 0 && normalAxis < axisCount)
+            pts[i][static_cast<size_t>(normalAxis)] = thAccum * 180.0 / kPi + normalOffsetDeg;
+    }
+    return EmitSuccess(board, pts, "Traj.OutwardNormalAxis");
 }
 
 bool TrajZigzag(const FlowNode& node, MotionBoard& board, std::string& err)
@@ -793,6 +861,79 @@ void JointAlongTcpSegment(const TcpOffsetKinematics4& kin, const std::vector<dou
     }
 }
 
+/** 沿输入折线按 TCP 弧长等距 stepMm 重采样（与输入路点密度无关，避免 0.1° 弧 × stepMm=1 → 数千点）。 */
+bool ResamplePolylineUniformTcpStep(const TcpOffsetKinematics4& kin, const std::string& inputMode,
+    const std::vector<std::vector<double>>& pts, double stepMm, int axisCount,
+    std::vector<std::vector<double>>& out, double& tcpLenOut)
+{
+    out.clear();
+    tcpLenOut = 0.;
+    if (pts.empty())
+        return true;
+  const double step = std::max(stepMm, 1e-9);
+    std::vector<std::vector<double>> joints;
+    joints.reserve(pts.size());
+    std::vector<double> cum;
+    cum.reserve(pts.size());
+    cum.push_back(0.);
+    for (const auto& wp : pts) {
+        std::vector<double> j;
+        JointFromWaypoint(kin, inputMode, wp, axisCount, j);
+        if (!joints.empty())
+            cum.push_back(cum.back() + kin.TcpDistance(joints.back(), j));
+        joints.push_back(std::move(j));
+    }
+    tcpLenOut = cum.back();
+    if (joints.size() == 1) {
+        out.push_back(joints[0]);
+        return true;
+    }
+
+    auto sampleAt = [&](double s, std::vector<double>& row) {
+        s = std::clamp(s, 0., tcpLenOut);
+        if (s <= 1e-12) {
+            row = joints.front();
+            return;
+        }
+        if (s >= tcpLenOut - 1e-12) {
+            row = joints.back();
+            return;
+        }
+        size_t seg = 0;
+        for (; seg + 1 < cum.size(); ++seg) {
+            if (cum[seg + 1] >= s - 1e-12)
+                break;
+        }
+        const double s0 = cum[seg];
+        const double s1 = cum[seg + 1];
+        const double t = s1 > s0 + 1e-12 ? (s - s0) / (s1 - s0) : 0.;
+        const auto& ja = joints[seg];
+        const auto& jb = joints[seg + 1];
+        double tx0 = 0., ty0 = 0., tz0 = 0., th0 = 0.;
+        double tx1 = 0., ty1 = 0., tz1 = 0., th1 = 0.;
+        kin.ForwardTcp(ja, tx0, ty0, tz0);
+        th0 = RowAt(ja, kin.rotAxis);
+        kin.ForwardTcp(jb, tx1, ty1, tz1);
+        th1 = RowAt(jb, kin.rotAxis);
+        const double tx = tx0 + (tx1 - tx0) * t;
+        const double ty = ty0 + (ty1 - ty0) * t;
+        const double tz = tz0 + (tz1 - tz0) * t;
+        const double th = LerpAngleDeg(th0, th1, t);
+        JointAlongTcpSegment(kin, ja, jb, tx, ty, tz, th, t, axisCount, row);
+    };
+
+    out.reserve(static_cast<size_t>(std::ceil(tcpLenOut / step)) + 2);
+    for (double s = 0.; s < tcpLenOut - 1e-9; s += step) {
+        std::vector<double> row;
+        sampleAt(s, row);
+        out.push_back(std::move(row));
+    }
+    std::vector<double> rowEnd;
+    sampleAt(tcpLenOut, rowEnd);
+    out.push_back(std::move(rowEnd));
+    return true;
+}
+
 void AppendTcpDensifiedSegment(const TcpOffsetKinematics4& kin, const std::string& inputMode,
     const std::vector<double>& ja, const std::vector<double>& jb, double stepMm, int axisCount,
     std::vector<std::vector<double>>& out, bool skipFirstPoint)
@@ -851,18 +992,11 @@ bool TrajTcpSpeed4Axis(const FlowNode& node, MotionBoard& board, std::string& er
     }
     const double stepMm = ParseDouble(Param(node, "stepMm"), ParseDouble(Param(node, "stepLength"), 1.0));
     std::vector<std::vector<double>> out;
-    out.reserve(pts.size() * 16);
-    {
-        std::vector<double> row;
-        JointFromWaypoint(kin, inputMode, pts[0], axisCount, row);
-        out.push_back(std::move(row));
-    }
-    for (size_t s = 0; s + 1 < pts.size(); ++s) {
-        AppendTcpDensifiedSegment(kin, inputMode, pts[s], pts[s + 1], stepMm, axisCount, out, true);
-    }
     double tcpLen = 0.;
-    for (size_t i = 1; i < out.size(); ++i)
-        tcpLen += kin.TcpDistance(out[i - 1], out[i]);
+    if (!ResamplePolylineUniformTcpStep(kin, inputMode, pts, stepMm, axisCount, out, tcpLen)) {
+        err = "TcpSpeed resample failed";
+        return false;
+    }
     const size_t outCount = out.size();
     PublishPointSeriesOutput(board, std::move(out));
     board.SetLastMessage("Traj.TcpSpeed4Axis tcpLen=" + std::to_string(tcpLen) + " points=" +
@@ -1017,6 +1151,8 @@ bool ExecuteTrajOperator(const std::string& type, const FlowNode& node, MotionBo
         return TrajSpiral(node, board, err);
     if (type == "Traj.Helix")
         return TrajHelix(node, board, err);
+    if (type == "Traj.OutwardNormalAxis" || type == "Traj.HelixFourthAxis")
+        return TrajOutwardNormalAxis(node, board, err);
     if (type == "Traj.TcpSpeed4Axis")
         return TrajTcpSpeed4Axis(node, board, err);
     if (type == "Traj.Zigzag")

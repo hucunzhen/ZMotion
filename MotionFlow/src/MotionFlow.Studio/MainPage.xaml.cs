@@ -13,7 +13,9 @@ public partial class MainPage : ContentPage
     private readonly FlowEditorContext _ctx = new();
     private OperatorDef? _catalogSelection;
     private string? _currentFlowPath;
+    private string? _flowFolderPath;
     private bool _suppressRecentSelect;
+    private bool _suppressFlowFolderSelect;
     private FlowRunSession? _flowRunSession;
     private string? _flowCorrelationId;
 
@@ -62,6 +64,9 @@ public partial class MainPage : ContentPage
         GraphView.Bind(_ctx, () => _catalogSelection);
         StatusLabel.Text = _ctx.Document.Name;
         RefreshRecentFlowsList();
+        var savedFolder = FlowFolderStore.LoadFolder();
+        if (savedFolder is not null)
+            SetFlowFolder(savedFolder);
         _ = InitializeStartupFlowAsync();
     }
 
@@ -125,6 +130,9 @@ public partial class MainPage : ContentPage
             StatusLabel.Text = Path.GetFileName(fullPath);
             RecentFlowsStore.Remember(fullPath);
             RefreshRecentFlowsList();
+            var parent = Path.GetDirectoryName(fullPath);
+            if (!string.IsNullOrEmpty(parent) && Directory.Exists(parent))
+                SetFlowFolder(parent, highlightPath: fullPath);
             AppendLog($"{logPrefix ?? "已加载"}: {fullPath}");
             OperationLog.Record("Flow", "LoadFlow", fullPath);
             return true;
@@ -135,6 +143,149 @@ public partial class MainPage : ContentPage
             AppLog.Warn("Flow", "加载失败: " + ex.Message);
             OperationLog.Record("Flow", "LoadFlow", fullPath, result: OperationResult.Fail);
             return false;
+        }
+    }
+
+    private void SetFlowFolder(string folderPath, string? highlightPath = null)
+    {
+        folderPath = Path.GetFullPath(folderPath);
+        _flowFolderPath = folderPath;
+        FlowFolderStore.SaveFolder(folderPath);
+        FlowFolderLabel.Text = folderPath;
+        FlowFolderView.ItemsSource = FlowDirectoryService.ListFlows(folderPath);
+        UpdateFlowFolderActionButtons();
+
+        if (string.IsNullOrWhiteSpace(highlightPath))
+            return;
+
+        highlightPath = Path.GetFullPath(highlightPath);
+        if (FlowFolderView.ItemsSource is not IEnumerable<FlowDirectoryEntry> entries)
+            return;
+        var match = entries.FirstOrDefault(e =>
+            string.Equals(e.FullPath, highlightPath, StringComparison.OrdinalIgnoreCase));
+        if (match is null)
+            return;
+        _suppressFlowFolderSelect = true;
+        FlowFolderView.SelectedItem = match;
+        _suppressFlowFolderSelect = false;
+        UpdateFlowFolderActionButtons();
+    }
+
+    private void RefreshFlowFolderList(string? highlightPath = null)
+    {
+        if (string.IsNullOrWhiteSpace(_flowFolderPath) || !Directory.Exists(_flowFolderPath))
+        {
+            FlowFolderView.ItemsSource = null;
+            FlowFolderLabel.Text = "未选择目录";
+            UpdateFlowFolderActionButtons();
+            return;
+        }
+
+        SetFlowFolder(_flowFolderPath, highlightPath);
+    }
+
+    private void UpdateFlowFolderActionButtons()
+    {
+        var hasSelection = FlowFolderView.SelectedItem is FlowDirectoryEntry;
+        CopyFlowInFolderButton.IsEnabled = hasSelection;
+        DeleteFlowInFolderButton.IsEnabled = hasSelection;
+    }
+
+    private async void OnOpenFlowFolder(object? sender, EventArgs e)
+    {
+        var pick = await FolderPicker.Default.PickAsync("选择流程目录");
+        var folder = pick.Folder?.Path;
+        if (!pick.IsSuccessful || string.IsNullOrWhiteSpace(folder))
+            return;
+        SetFlowFolder(folder);
+        AppendLog($"流程目录: {folder}");
+        OperationLog.Record("Flow", "OpenFlowFolder", folder);
+    }
+
+    private async void OnFlowFolderFlowSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        UpdateFlowFolderActionButtons();
+        if (_suppressFlowFolderSelect)
+            return;
+        if (FlowFolderView.SelectedItem is not FlowDirectoryEntry entry)
+            return;
+        await LoadFlowFromPathAsync(entry.FullPath, "目录打开");
+        _suppressFlowFolderSelect = true;
+        FlowFolderView.SelectedItem = entry;
+        _suppressFlowFolderSelect = false;
+    }
+
+    private async void OnCopyFlowInFolder(object? sender, EventArgs e)
+    {
+        if (FlowFolderView.SelectedItem is not FlowDirectoryEntry entry)
+        {
+            await DisplayAlert("复制流程", "请先在流程目录列表中选择要复制的文件。", "确定");
+            return;
+        }
+
+        var suggested = FlowDirectoryService.SuggestCopyFileName(entry.FullPath);
+        var newName = await DisplayPromptAsync(
+            "复制流程",
+            $"在「{Path.GetFileName(_flowFolderPath ?? entry.FullPath)}」目录下保存为：",
+            initialValue: suggested,
+            maxLength: 200,
+            keyboard: Keyboard.Text);
+
+        if (string.IsNullOrWhiteSpace(newName))
+            return;
+
+        try
+        {
+            var dest = FlowDirectoryService.CopyFlowAs(entry.FullPath, newName);
+            RefreshFlowFolderList(dest);
+            AppendLog($"已复制: {dest}");
+            OperationLog.Record("Flow", "CopyFlow", dest, new { entry.FullPath, newName });
+        }
+        catch (Exception ex)
+        {
+            AppendLog("复制失败: " + ex.Message);
+            OperationLog.Record("Flow", "CopyFlow", entry.FullPath, result: OperationResult.Fail);
+            await DisplayAlert("复制失败", ex.Message, "确定");
+        }
+    }
+
+    private async void OnDeleteFlowInFolder(object? sender, EventArgs e)
+    {
+        if (FlowFolderView.SelectedItem is not FlowDirectoryEntry entry)
+        {
+            await DisplayAlert("删除流程", "请先在流程目录列表中选择要删除的文件。", "确定");
+            return;
+        }
+
+        if (!await DisplayAlert("删除流程",
+                $"确定删除？\n{entry.FileName}\n\n此操作不可恢复。",
+                "删除", "取消"))
+            return;
+
+        try
+        {
+            FlowDirectoryService.DeleteFlow(entry.FullPath);
+            RecentFlowsStore.Remove(entry.FullPath);
+            RefreshRecentFlowsList();
+            if (string.Equals(_currentFlowPath, entry.FullPath, StringComparison.OrdinalIgnoreCase))
+            {
+                _currentFlowPath = null;
+                StatusLabel.Text = _ctx.Document.Name + "（未保存）";
+            }
+
+            _suppressFlowFolderSelect = true;
+            FlowFolderView.SelectedItem = null;
+            _suppressFlowFolderSelect = false;
+            RefreshFlowFolderList();
+            UpdateFlowFolderActionButtons();
+            AppendLog($"已删除: {entry.FullPath}");
+            OperationLog.Record("Flow", "DeleteFlow", entry.FullPath);
+        }
+        catch (Exception ex)
+        {
+            AppendLog("删除失败: " + ex.Message);
+            OperationLog.Record("Flow", "DeleteFlow", entry.FullPath, result: OperationResult.Fail);
+            await DisplayAlert("删除失败", ex.Message, "确定");
         }
     }
 
@@ -248,6 +399,20 @@ public partial class MainPage : ContentPage
     {
         _catalogSelection = CatalogView.SelectedItem as OperatorDef;
         GraphView.SetCatalogSelection(_catalogSelection);
+    }
+
+    private void OnCatalogDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        if (sender is not Element el || el.BindingContext is not OperatorDef def)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        _catalogSelection = def;
+        GraphView.SetCatalogSelection(def);
+        e.Data.Properties[OperatorDragDrop.OperatorTypeKey] = def.Type;
+        e.Data.Text = string.IsNullOrWhiteSpace(def.DisplayName) ? def.Type : def.DisplayName;
     }
 
     private void OnNewFlow(object? sender, EventArgs e)

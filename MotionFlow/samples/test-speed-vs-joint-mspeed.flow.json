@@ -1,0 +1,66 @@
+{
+  "version": 2,
+  "name": "test-speed-vs-joint-mspeed",
+  "description": "单段直线对比算子 speed（关节合成/FORCE_SPEED）与 ReadAxes 采样的 MSPEED。修改 d1.speed 后重复运行；看 r1 实时页各轴速度峰值与全程采样 JSON。",
+  "nodes": [
+    {
+      "id": "c1",
+      "type": "Motion.Connect",
+      "x": 0,
+      "y": 0,
+      "params": {
+        "link": "",
+        "endpoint": "",
+        "timeoutMs": "3000"
+      }
+    },
+    {
+      "id": "r1",
+      "type": "Motion.ReadAxes",
+      "x": 400,
+      "y": 0,
+      "params": {
+        "axisCount": "4",
+        "positionSource": "mpos",
+        "includeVelocity": "true",
+        "refreshMs": "20",
+        "maxMonitorMs": "120000",
+        "maxTrailPoses": "5000",
+        "stopInBit": "-1"
+      }
+    },
+    {
+      "id": "d1",
+      "type": "Motion.DispatchPathBuffer",
+      "x": 200,
+      "y": 0,
+      "params": {
+        "axisCount": "4",
+        "bufferId": "0",
+        "speed": "500",
+        "speedSpace": "joint",
+        "useTcpPathLength": "false",
+        "speedAxisCount": "4",
+        "interpMode": "line",
+        "append": "false",
+        "waitComplete": "true",
+        "logCommands": "1",
+        "unwrapRotAxis": "false",
+        "pointsJson": "[[0,0,0,0],[150,0,0,0]]"
+      }
+    },
+    {
+      "id": "x1",
+      "type": "Motion.Disconnect",
+      "x": 600,
+      "y": 0,
+      "params": {}
+    }
+  ],
+  "edges": [
+    { "from": "c1", "to": "d1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "c1", "to": "r1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "d1", "to": "x1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "r1", "to": "x1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" }
+  ]
+}

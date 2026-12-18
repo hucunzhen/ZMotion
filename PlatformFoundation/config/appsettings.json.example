@@ -8,7 +8,9 @@
     "axisCount": 4,
     "toolOffsetJson": "[0,0,0]",
     "rotAxis": "3",
-    "rotAbout": "Z"
+    "rotAbout": "Z",
+    "axisAccelJson": "[10000,10000,10000,10000]",
+    "axisDecelJson": "[10000,10000,10000,10000]"
   },
   "io": {
     "estopInBit": 0,

@@ -31,7 +31,15 @@ public:
     bool SetupAxis(ZmcHandle handle, int axis, float speed, float accel, float decel, float units,
         std::string& err);
     bool SetMerge(ZmcHandle handle, int masterAxis, bool on, std::string& err);
-    bool MoveAbsMulti(ZmcHandle handle, int axisCount, const float* positions, std::string& err);
+    bool HasDirectBase() const { return ZAux_Direct_Base_ != nullptr; }
+    bool DirectBase(ZmcHandle handle, int axisCount, const int* axisList, std::string& err);
+    /** MultiMovePvtAbs 前：插补轴组 Base + 各轴 MERGE=1（与手册 Pt 例程一致）。 */
+    bool PrepareAxesForPvtAbs(ZmcHandle handle, int axisCount, std::string& err);
+    /** PVT 结束后恢复 MoveAbsSp 连续缓冲用的 MERGE（主轴 0 关，从轴开）。 */
+    bool RestoreMergeForBufferedSp(ZmcHandle handle, int axisCount, std::string& err);
+    /** pathSpeed>0 时在 MoveAbs 前写 FORCE_SPEED（与 MotionFlow 段速一致）。 */
+    bool MoveAbsMulti(ZmcHandle handle, int axisCount, const float* positions, std::string& err,
+        float pathSpeed = 0.f);
     bool MoveAbsOne(ZmcHandle handle, int axis, float position, std::string& err);
     bool MoveAbsLineWithAux(ZmcHandle handle, int axisCount, int speedAxisCount, const float* positions,
         std::string& err);
@@ -46,20 +54,35 @@ public:
         float pathSpeed, std::string& err);
     /** 空间三点圆弧（相对坐标），imode=0：当前点 + 中间点 + 终点。axisCount 为参与插补轴数（≥3）。 */
     bool MSphericalRel(ZmcHandle handle, int axisCount, const int* axes, float endX, float endY, float endZ,
-        float midX, float midY, float midZ, int mode, float helical4, float helical5, std::string& err);
+        float midX, float midY, float midZ, int mode, float helical4, float helical5, std::string& err,
+        float pathSpeed = 0.f);
     bool MSphericalSpRel(ZmcHandle handle, int axisCount, const int* axes, float endX, float endY, float endZ,
         float midX, float midY, float midZ, int mode, float helical4, float helical5, float pathSpeed,
         std::string& err);
     bool HasMSpherical() const { return ZAux_Direct_MSpherical_ != nullptr; }
     bool HasMSphericalSp() const { return ZAux_Direct_MSphericalSp_ != nullptr; }
     bool HasBufferedMove() const { return ZAux_Direct_MoveAbsSp_ != nullptr; }
+    bool HasMultiMovePvtAbs() const { return ZAux_Direct_MultiMovePvtAbs_ != nullptr; }
+    bool HasTrigger() const { return ZAux_Trigger_ != nullptr; }
+    bool Trigger(ZmcHandle handle, std::string& err);
+    /** 多条绝对 PVT；pos/speed 为段主序 × 轴数。 */
+    bool MultiMovePvtAbs(ZmcHandle handle, int moveLen, int axisCount, const int* axisList,
+        const uint32_t* ticks, const float* absPos, const float* speeds, std::string& err);
     bool HasGetRemainBuffer() const { return ZAux_Direct_GetRemain_Buffer_ != nullptr; }
+    /** zauxdll 是否导出 GetForceSpeed（用于 SetForceSpeed 写后读回校验）。 */
+    bool HasGetForceSpeed() const { return ZAux_Direct_GetForceSpeed_ != nullptr; }
+    bool GetForceSpeed(ZmcHandle handle, int axis, float& forceSpeed, std::string& err);
     bool GetRemainBuffer(ZmcHandle handle, int masterAxis, int& remain, std::string& err);
     /** 等待主轴剩余缓冲位 ≥ minRemain（控制器内部队列，默认 1）。 */
     bool WaitBufferSpace(ZmcHandle handle, int masterAxis, int timeoutMs, std::string& err, int minRemain = 1);
     /** imode=0：取消并清空该轴运动缓冲。 */
     bool CancelClearBuffer(ZmcHandle handle, int axis, std::string& err);
-    bool WaitAxesIdle(ZmcHandle handle, int axisCount, int timeoutMs, std::string& err);
+    /** 与监视器快照 idle 一致：GetIfIdle 或 BAS 参数 IDLE&lt;0。onlyAxis≥0 时只判该轴（多轴 MoveAbs/SP 建议主轴 0）。 */
+    bool WaitAxesIdle(ZmcHandle handle, int axisCount, int timeoutMs, std::string& err, int onlyAxis = -1);
+    /** 等待循环里调用；返回 true 则提前结束等待。 */
+    using AbortProbe = bool (*)();
+    void SetAbortProbe(AbortProbe fn);
+    bool AbortRequested() const;
     bool CancelAll(ZmcHandle handle, int axisCount, std::string& err);
     bool CancelAxis(ZmcHandle handle, int axis, std::string& err);
     /** 连续速度点动（Single_Vmove）；先 SetSpeed。 */
@@ -112,9 +135,11 @@ private:
     using SetSpeedFn = int32_t(__stdcall*)(ZmcHandle, int, float);
     using SetAccelFn = int32_t(__stdcall*)(ZmcHandle, int, float);
     using SetDecelFn = int32_t(__stdcall*)(ZmcHandle, int, float);
+    using SetFastDecFn = int32_t(__stdcall*)(ZmcHandle, int, float);
     using SetUnitsFn = int32_t(__stdcall*)(ZmcHandle, int, float);
     using SetMergeFn = int32_t(__stdcall*)(ZmcHandle, int, int);
     using SetForceSpeedFn = int32_t(__stdcall*)(ZmcHandle, int, float);
+    using GetForceSpeedFn = int32_t(__stdcall*)(ZmcHandle, int, float*);
     using SetStartMoveSpeedFn = int32_t(__stdcall*)(ZmcHandle, int, float);
     using SetEndMoveSpeedFn = int32_t(__stdcall*)(ZmcHandle, int, float);
     using MoveAbsFn = int32_t(__stdcall*)(ZmcHandle, int, int*, float*);
@@ -150,6 +175,9 @@ private:
     using GetOpFn = int32_t(__stdcall*)(ZmcHandle, int, uint32_t*);
     using GetTableFn = int32_t(__stdcall*)(ZmcHandle, int, int, float*);
     using GetVrfFn = int32_t(__stdcall*)(ZmcHandle, int, int, float*);
+    using DirectBaseFn = int32_t(__stdcall*)(ZmcHandle, int, int*);
+    using MultiMovePvtAbsFn = int32_t(__stdcall*)(ZmcHandle, int, int, int*, uint32_t*, float*, float*);
+    using TriggerFn = int32_t(__stdcall*)(ZmcHandle);
 
     OpenEthFn ZAux_OpenEth_ = nullptr;
     CloseFn ZAux_Close_ = nullptr;
@@ -157,14 +185,19 @@ private:
     SetSpeedFn ZAux_Direct_SetSpeed_ = nullptr;
     SetAccelFn ZAux_Direct_SetAccel_ = nullptr;
     SetDecelFn ZAux_Direct_SetDecel_ = nullptr;
+    SetFastDecFn ZAux_Direct_SetFastDec_ = nullptr;
     SetUnitsFn ZAux_Direct_SetUnits_ = nullptr;
     SetMergeFn ZAux_Direct_SetMerge_ = nullptr;
+    DirectBaseFn ZAux_Direct_Base_ = nullptr;
     SetForceSpeedFn ZAux_Direct_SetForceSpeed_ = nullptr;
+    GetForceSpeedFn ZAux_Direct_GetForceSpeed_ = nullptr;
     SetStartMoveSpeedFn ZAux_Direct_SetStartMoveSpeed_ = nullptr;
     SetEndMoveSpeedFn ZAux_Direct_SetEndMoveSpeed_ = nullptr;
     bool WriteSpSegmentSpeed(ZmcHandle handle, int masterAxis, float pathSpeed, std::string& err);
     MoveAbsFn ZAux_Direct_MoveAbs_ = nullptr;
     MoveAbsSpFn ZAux_Direct_MoveAbsSp_ = nullptr;
+    MultiMovePvtAbsFn ZAux_Direct_MultiMovePvtAbs_ = nullptr;
+    TriggerFn ZAux_Trigger_ = nullptr;
     MSphericalFn ZAux_Direct_MSpherical_ = nullptr;
     MSphericalSpFn ZAux_Direct_MSphericalSp_ = nullptr;
     GetRemainBufferFn ZAux_Direct_GetRemain_Buffer_ = nullptr;
@@ -196,6 +229,7 @@ private:
     GetVrfFn ZAux_Direct_GetVrf_ = nullptr;
 
     std::mutex apiMu_;
+    AbortProbe abortProbe_ = nullptr;
 };
 
 bool UseZMotionLink(const std::string& linkKind);

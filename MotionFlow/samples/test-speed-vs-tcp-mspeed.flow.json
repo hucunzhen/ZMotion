@@ -1,0 +1,84 @@
+{
+  "version": 2,
+  "name": "test-speed-vs-tcp-mspeed",
+  "description": "TCP 计速：对比算子 speed（刀尖 mm/s）与 ReadAxes 刀尖滑动窗/全程均速。关节 MSPEED 仅作参考。修改 d1.speed、points 或 toolOffsetJson 后重跑。",
+  "nodes": [
+    {
+      "id": "c1",
+      "type": "Motion.Connect",
+      "x": 0,
+      "y": 0,
+      "params": {
+        "link": "",
+        "endpoint": "",
+        "timeoutMs": "3000"
+      }
+    },
+    {
+      "id": "r1",
+      "type": "Motion.ReadAxes",
+      "x": 400,
+      "y": 120,
+      "params": {
+        "axisCount": "4",
+        "positionSource": "mpos",
+        "includeVelocity": "true",
+        "refreshMs": "50",
+        "tcpSpeedWindowMs": "400",
+        "maxMonitorMs": "120000",
+        "maxTrailPoses": "20000",
+        "stopInBit": "-1"
+      }
+    },
+    {
+      "id": "t1",
+      "type": "Traj.TcpSpeed4Axis",
+      "x": 0,
+      "y": 120,
+      "params": {
+        "axisCount": "4",
+        "inputMode": "joint",
+        "stepMm": "5",
+        "toolOffsetJson": "[50,0,0]",
+        "rotAxis": "3",
+        "rotAbout": "Z",
+        "pointsJson": "[[0,0,0,0],[80,0,0,0]]"
+      }
+    },
+    {
+      "id": "d1",
+      "type": "Motion.DispatchPathBuffer",
+      "x": 200,
+      "y": 120,
+      "params": {
+        "axisCount": "4",
+        "bufferId": "0",
+        "speed": "500",
+        "useTcpPathLength": "true",
+        "toolOffsetJson": "[50,0,0]",
+        "rotAxis": "3",
+        "rotAbout": "Z",
+        "speedAxisCount": "4",
+        "interpMode": "line",
+        "append": "false",
+        "waitComplete": "true",
+        "logCommands": "1"
+      }
+    },
+    {
+      "id": "x1",
+      "type": "Motion.Disconnect",
+      "x": 600,
+      "y": 120,
+      "params": {}
+    }
+  ],
+  "edges": [
+    { "from": "c1", "to": "t1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "c1", "to": "r1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "t1", "to": "d1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "t1", "to": "d1", "fromPort": "pointsJson", "toPort": "pointsJson", "kind": "data" },
+    { "from": "d1", "to": "x1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" },
+    { "from": "r1", "to": "x1", "fromPort": "execOut", "toPort": "execIn", "kind": "exec" }
+  ]
+}

@@ -68,12 +68,12 @@
             <GroupBox Header="绝对 / 相对定位" Margin="0,0,0,12">
               <StackPanel Margin="8">
                 <WrapPanel Margin="0,0,0,8">
-                  <TextBlock Text="目标 MPOS" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBlock Text="目标 MPOS (mm/°)" VerticalAlignment="Center" Margin="0,0,8,0"/>
                   <TextBox x:Name="MoveAbsTargetBox" Width="120" VerticalAlignment="Center"/>
                   <Button Content="绝对移动" Padding="14,6" Margin="12,0,0,0" Click="OnMoveAbs"/>
                 </WrapPanel>
                 <WrapPanel>
-                  <TextBlock Text="相对增量 Δ" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBlock Text="相对增量 Δ (mm/°)" VerticalAlignment="Center" Margin="0,0,8,0"/>
                   <TextBox x:Name="MoveRelDeltaBox" Width="120" Text="10" VerticalAlignment="Center"/>
                   <Button Content="相对移动" Padding="14,6" Margin="12,0,0,0" Click="OnMoveRel"/>
                 </WrapPanel>
@@ -97,13 +97,13 @@
               <RowDefinition Height="Auto"/>
               <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <TextBlock Grid.Row="0" Grid.Column="0" Text="Speed" Margin="0,4"/>
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Speed (mm/s、°/s)" Margin="0,4"/>
             <TextBox Grid.Row="0" Grid.Column="1" x:Name="ParamSpeedBox" Margin="0,4"/>
-            <TextBlock Grid.Row="1" Grid.Column="0" Text="Accel" Margin="0,4"/>
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Accel (mm/s²、°/s²)" Margin="0,4"/>
             <TextBox Grid.Row="1" Grid.Column="1" x:Name="ParamAccelBox" Margin="0,4"/>
-            <TextBlock Grid.Row="2" Grid.Column="0" Text="Decel" Margin="0,4"/>
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Decel (mm/s²、°/s²)" Margin="0,4"/>
             <TextBox Grid.Row="2" Grid.Column="1" x:Name="ParamDecelBox" Margin="0,4"/>
-            <TextBlock Grid.Row="3" Grid.Column="0" Text="Units" Margin="0,4"/>
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="Units (脉冲/用户单位)" Margin="0,4"/>
             <TextBox Grid.Row="3" Grid.Column="1" x:Name="ParamUnitsBox" Margin="0,4"/>
             <Button Grid.Row="4" Grid.Column="1" Content="下发到控制器" HorizontalAlignment="Left" Padding="14,6" Margin="0,12,0,0" Click="OnApplyAxisParams"/>
           </Grid>
@@ -152,9 +152,9 @@
               <TextBox Grid.Row="1" Grid.Column="1" x:Name="LimitRevInBox" Margin="0,4"/>
               <TextBlock Grid.Row="2" Grid.Column="0" Text="DatumIn (IN)" Margin="0,6"/>
               <TextBox Grid.Row="2" Grid.Column="1" x:Name="LimitDatumInBox" Margin="0,4"/>
-              <TextBlock Grid.Row="3" Grid.Column="0" Text="FsLimit" Margin="0,6"/>
+              <TextBlock Grid.Row="3" Grid.Column="0" Text="FsLimit (mm/°)" Margin="0,6"/>
               <TextBox Grid.Row="3" Grid.Column="1" x:Name="LimitFsBox" Margin="0,4"/>
-              <TextBlock Grid.Row="4" Grid.Column="0" Text="RsLimit" Margin="0,6"/>
+              <TextBlock Grid.Row="4" Grid.Column="0" Text="RsLimit (mm/°)" Margin="0,6"/>
               <TextBox Grid.Row="4" Grid.Column="1" x:Name="LimitRsBox" Margin="0,4"/>
             </Grid>
           </StackPanel>
@@ -173,17 +173,23 @@
       </TabItem>
     </TabControl>
 
-    <GroupBox Grid.Row="4" Header="轴状态（快照）" Margin="0,8,0,4">
+    <GroupBox Grid.Row="4" Margin="0,8,0,4">
+      <GroupBox.Header>
+        <TextBlock x:Name="AxesGroupHeader" Text="轴状态（快照）"/>
+      </GroupBox.Header>
+      <StackPanel>
+      <TextBlock x:Name="AxisUnitLegendText" TextWrapping="Wrap" Foreground="#555" FontSize="12" Margin="0,0,0,4"/>
       <DataGrid x:Name="AxesGrid" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="140"
                 CanUserAddRows="False" HeadersVisibility="Column">
         <DataGrid.Columns>
           <DataGridTextColumn Header="轴" Binding="{Binding Axis}" Width="40"/>
-          <DataGridTextColumn Header="MPOS" Binding="{Binding Mpos, StringFormat=F3}" Width="*"/>
-          <DataGridTextColumn Header="MSPEED" Binding="{Binding Mspeed, StringFormat=F3}" Width="*"/>
+          <DataGridTextColumn x:Name="ColMpos" Header="MPOS" Binding="{Binding MposText}" Width="*"/>
+          <DataGridTextColumn x:Name="ColMspeed" Header="MSPEED" Binding="{Binding MspeedText}" Width="*"/>
           <DataGridTextColumn Header="Idle" Binding="{Binding IdleText}" Width="50"/>
           <DataGridTextColumn Header="STATUS" Binding="{Binding Alarm}" Width="*"/>
         </DataGrid.Columns>
       </DataGrid>
+      </StackPanel>
     </GroupBox>
 
     <TextBlock Grid.Row="5" x:Name="StatusText" Margin="0,4,0,0" TextWrapping="Wrap"/>

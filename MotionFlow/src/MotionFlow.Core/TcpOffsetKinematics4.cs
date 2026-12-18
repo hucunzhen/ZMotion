@@ -3,7 +3,9 @@ using System.Text.Json;
 
 namespace MotionFlow.Core;
 
-/// <summary>与 Native <c>TcpOffsetKinematics4</c> 一致：枢轴 0–2 + 旋转角（度）+ 工具偏置 → 刀尖 XYZ。</summary>
+/// <summary>
+/// 与 Native <c>TcpOffsetKinematics4</c>（PlatformZMotion）一致：MPOS 0–2=回转中心，rotAxis 绕 rotAbout（常为 Z）转，偏置随 R 转。
+/// </summary>
 public sealed class TcpOffsetKinematics4
 {
     public double OffsetX { get; private init; }
@@ -69,6 +71,54 @@ public sealed class TcpOffsetKinematics4
         tx = j0 + ox;
         ty = j1 + oy;
         tz = j2 + oz;
+    }
+
+    public void ForwardTcpVelocity(
+        double j0, double j1, double j2, double rotDeg,
+        double ms0, double ms1, double ms2, double rotMsDegPerSec,
+        out double vx, out double vy, out double vz)
+    {
+        _ = j0;
+        _ = j1;
+        _ = j2;
+        RotatedOffset(rotDeg, out var ox, out var oy, out var oz);
+        var omegaRad = rotMsDegPerSec * Math.PI / 180.0;
+        OffsetVelocityFromAngularRate(omegaRad, ox, oy, oz, out var vox, out var voy, out var voz);
+        vx = ms0 + vox;
+        vy = ms1 + voy;
+        vz = ms2 + voz;
+    }
+
+    public double TcpSpeedMmPerSecFromJointMspeed(
+        double j0, double j1, double j2, double rotDeg,
+        double ms0, double ms1, double ms2, double rotMsDegPerSec)
+    {
+        ForwardTcpVelocity(j0, j1, j2, rotDeg, ms0, ms1, ms2, rotMsDegPerSec, out var vx, out var vy, out var vz);
+        return Math.Sqrt(vx * vx + vy * vy + vz * vz);
+    }
+
+    private void OffsetVelocityFromAngularRate(
+        double omegaRad, double ox, double oy, double oz,
+        out double vox, out double voy, out double voz)
+    {
+        switch (char.ToUpperInvariant(RotAbout))
+        {
+            case 'X':
+                vox = 0;
+                voy = -omegaRad * oz;
+                voz = omegaRad * oy;
+                return;
+            case 'Y':
+                vox = omegaRad * oz;
+                voy = 0;
+                voz = -omegaRad * ox;
+                return;
+            default:
+                vox = -omegaRad * oy;
+                voy = omegaRad * ox;
+                voz = 0;
+                break;
+        }
     }
 
     public ReadAxesHistorySync.PosePoint JointTrailToTcp(ReadAxesHistorySync.PosePoint joint)

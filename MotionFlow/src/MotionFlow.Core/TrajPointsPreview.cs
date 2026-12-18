@@ -15,6 +15,8 @@ public static class TrajPointsPreview
         return node.Type switch
         {
             "Traj.Helix" => GenerateHelix(node.Params),
+            "Traj.OutwardNormalAxis" => null,
+            "Traj.HelixFourthAxis" => null,
             _ => null
         };
     }
@@ -26,6 +28,8 @@ public static class TrajPointsPreview
             return null;
         if (node.Type == "Traj.Helix")
             return DescribeHelix(node.Params);
+        if (node.Type is "Traj.OutwardNormalAxis" or "Traj.HelixFourthAxis")
+            return "接点列后运行：由轴0–1平面内路径切向求外法向角并写入 normalAxis，多圈自动展开。";
         return null;
     }
 
@@ -59,8 +63,6 @@ public static class TrajPointsPreview
         var pitch = ParseDouble(p, "pitch", 2.0);
         var turns = Math.Max(ParseDouble(p, "turns", 1.0), 0.01);
         var stepDeg = Math.Max(ParseDouble(p, "stepAngleDeg", 5.0), 0.1);
-        var normalAxis = ParseInt(p, "normalAxis", 3);
-        var normalOffsetDeg = ParseDouble(p, "normalOffsetDeg", 0.0);
         var thetaEnd = turns * 2.0 * Math.PI;
         var step = stepDeg * Math.PI / 180.0;
 
@@ -72,8 +74,6 @@ public static class TrajPointsPreview
             row[ay] = cy + radius * Math.Sin(th);
             if (helixAxis >= 0 && helixAxis < axisCount)
                 row[helixAxis] = z0 + pitch * th / (2.0 * Math.PI);
-            if (normalAxis >= 0 && normalAxis < axisCount)
-                row[normalAxis] = th * 180.0 / Math.PI + normalOffsetDeg;
             rows.Add(row);
         }
 

@@ -10,7 +10,7 @@ public partial class ControllerConsolePage : ContentPage
     private EventHandler? _pollTick;
     private bool _busy;
 
-    private static readonly string[] LinkOptions = ["simulator", "rtsys", "ethernet", "local"];
+    private static readonly string[] LinkOptions = ["monitor", "simulator", "rtsys", "ethernet", "local"];
 
     public ControllerConsolePage()
     {

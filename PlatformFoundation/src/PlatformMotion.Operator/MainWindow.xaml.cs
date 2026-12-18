@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer;
     private bool _attached;
     private string _configPath = "";
+    private MotionUnitContext _motionUnits = MotionUnitContext.Default;
 
     public MainWindow()
     {
@@ -26,6 +27,7 @@ public partial class MainWindow : Window
         AxesGrid.ItemsSource = _axes;
         _configPath = ResolveDefaultConfigPath();
         ConfigPathBox.Text = _configPath;
+        ReloadMotionUnitsFromConfig();
         LoggingHost.Initialize("PlatformMotion.Operator", _configPath);
         AppLog.Info("Operator", "启动");
         RefreshLinkInfo();
@@ -349,6 +351,16 @@ public partial class MainWindow : Window
         Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
     }
 
+    private void ReloadMotionUnitsFromConfig()
+    {
+        _configPath = ConfigPathBox.Text.Trim();
+        if (!MotionDisplayUnits.TryLoadFromConfigFile(_configPath, out _motionUnits))
+            _motionUnits = MotionUnitContext.Default;
+        AxisUnitLegendText.Text = MotionDisplayUnits.AxisStateLegend(_motionUnits);
+        ColMpos.Header = MotionDisplayUnits.ColumnHeaderMpos(_motionUnits);
+        ColMspeed.Header = MotionDisplayUnits.ColumnHeaderMspeed(_motionUnits);
+    }
+
     private static string ResolveDefaultConfigPath()
     {
         var baseDir = AppContext.BaseDirectory;
@@ -422,6 +434,8 @@ public partial class MainWindow : Window
             var row = _axes[i];
             row.Mpos = a.Mpos;
             row.Mspeed = a.Mspeed;
+            row.MposText = MotionDisplayUnits.FormatPosition(a.Mpos, i, _motionUnits);
+            row.MspeedText = MotionDisplayUnits.FormatSpeed(a.Mspeed, i, _motionUnits);
             row.IdleText = a.Idle != 0 ? "Y" : "N";
             row.Alarm = a.Alarm;
         }
@@ -435,6 +449,8 @@ public sealed class AxisRow
     public int Axis { get; set; }
     public float Mpos { get; set; }
     public float Mspeed { get; set; }
+    public string MposText { get; set; } = "";
+    public string MspeedText { get; set; } = "";
     public string IdleText { get; set; } = "";
     public int Alarm { get; set; }
 }

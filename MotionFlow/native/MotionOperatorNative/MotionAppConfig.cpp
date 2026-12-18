@@ -1,5 +1,7 @@
 #include "MotionAppConfig.h"
 
+#include "TcpOffsetKinematics.h"
+
 #include "../../../PlatformFoundation/native/PlatformConfig/PlatformConfigExport.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -148,8 +150,47 @@ int MotionAppConfig::Load(const char* configPathUtf8)
     }
     loaded_ = true;
     lastError_.clear();
+    LoadAxisKinematicsFromConfig();
     ApplyLoadedEnvOverrides();
     return 0;
+}
+
+void MotionAppConfig::LoadAxisKinematicsFromConfig()
+{
+    axisAccel_.clear();
+    axisDecel_.clear();
+    if (!loaded_)
+        return;
+    char buf[1024]{};
+    if (PCFG_GetString("motion.axisAccelJson", buf, sizeof buf) == 0 && buf[0]) {
+        std::vector<double> v;
+        if (ParseFlatArray(buf, v)) {
+            axisAccel_.reserve(v.size());
+            for (double d : v)
+                axisAccel_.push_back(static_cast<float>(d));
+        }
+    }
+    buf[0] = '\0';
+    if (PCFG_GetString("motion.axisDecelJson", buf, sizeof buf) == 0 && buf[0]) {
+        std::vector<double> v;
+        if (ParseFlatArray(buf, v)) {
+            axisDecel_.reserve(v.size());
+            for (double d : v)
+                axisDecel_.push_back(static_cast<float>(d));
+        }
+    }
+}
+
+void MotionAppConfig::AxisAccelDecel(int axisIndex, float& accel, float& decel) const
+{
+    accel = 0.f;
+    decel = 0.f;
+    if (axisIndex < 0)
+        return;
+    if (axisIndex < static_cast<int>(axisAccel_.size()) && axisAccel_[static_cast<size_t>(axisIndex)] > 0.f)
+        accel = axisAccel_[static_cast<size_t>(axisIndex)];
+    if (axisIndex < static_cast<int>(axisDecel_.size()) && axisDecel_[static_cast<size_t>(axisIndex)] > 0.f)
+        decel = axisDecel_[static_cast<size_t>(axisIndex)];
 }
 
 void MotionAppConfig::ApplyLoadedEnvOverrides()
@@ -173,6 +214,7 @@ int MotionAppConfig::Reload()
     }
     loaded_ = true;
     lastError_.clear();
+    LoadAxisKinematicsFromConfig();
     ApplyLoadedEnvOverrides();
     return 0;
 }

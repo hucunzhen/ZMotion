@@ -11,6 +11,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "PlatformMonitorHost", "Plat
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "PlatformMonitorClient", "PlatformMonitorClient\PlatformMonitorClient.vcxproj", "{D4E5F6A7-4444-5555-6666-777788889999}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "PvtTrajectoryPlanTest", "PlatformZMotion\tests\PvtTrajectoryPlanTest.vcxproj", "{E5F6A7B8-5555-6666-7777-88889999AAAA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -33,5 +35,9 @@ Global
 		{D4E5F6A7-4444-5555-6666-777788889999}.Debug|x64.Build.0 = Debug|x64
 		{D4E5F6A7-4444-5555-6666-777788889999}.Release|x64.ActiveCfg = Release|x64
 		{D4E5F6A7-4444-5555-6666-777788889999}.Release|x64.Build.0 = Release|x64
+		{E5F6A7B8-5555-6666-7777-88889999AAAA}.Debug|x64.ActiveCfg = Debug|x64
+		{E5F6A7B8-5555-6666-7777-88889999AAAA}.Debug|x64.Build.0 = Debug|x64
+		{E5F6A7B8-5555-6666-7777-88889999AAAA}.Release|x64.ActiveCfg = Release|x64
+		{E5F6A7B8-5555-6666-7777-88889999AAAA}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 EndGlobal

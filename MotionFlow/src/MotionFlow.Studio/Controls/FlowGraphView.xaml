@@ -4,10 +4,10 @@
              x:Class="MotionFlow.Studio.Controls.FlowGraphView">
   <Grid RowDefinitions="Auto,*" RowSpacing="6">
     <HorizontalStackLayout Grid.Row="0" Spacing="8">
-      <Button Text="添加选中算子" Clicked="OnAddFromCatalog" />
+      <Button Text="添加选中算子" Clicked="OnAddFromCatalog" ToolTipProperties.Text="或从左侧算子库拖到画布"/>
       <Button Text="配置算子…" Clicked="OnOpenConfig" />
       <Button Text="删除节点" Clicked="OnDeleteNode" />
-      <Label x:Name="HintLabel" Text="蓝=执行/橙=数据。右键连线：删除或查看数据；单击数据连线同上；双击算子打开配置。" 
+      <Label x:Name="HintLabel" Text="滚轮缩放；右键拖动画布；从左栏拖入算子。蓝=执行/橙=数据；右键连线：删除或查看数据；双击算子配置。" 
              VerticalOptions="Center" TextColor="{StaticResource Muted}" FontSize="11"/>
     </HorizontalStackLayout>
     <Border Grid.Row="1" Stroke="#CBD5E1" StrokeThickness="1" StrokeShape="RoundRectangle 6">

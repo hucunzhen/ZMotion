@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 /** 读取 PlatformFoundation appsettings（PlatformConfig.dll）。 */
 class MotionAppConfig {
@@ -28,6 +29,9 @@ public:
     int ToolRotAxis() const;
     void ToolRotAbout(std::string& axisLetter) const;
 
+    /** motion.axisAccelJson / axisDecelJson；未配置或该轴为 0 时由调用方用 speed 推导默认值。 */
+    void AxisAccelDecel(int axisIndex, float& accel, float& decel) const;
+
     /** Flow 运行时由 Studio 轮询 Monitor 急停（默认 true）。 */
     bool WatchEstopInFlow() const;
     /** monitor.events 里急停事件名，默认 EStop。 */
@@ -40,8 +44,11 @@ public:
 
 private:
     void ApplyLoadedEnvOverrides();
+    void LoadAxisKinematicsFromConfig();
 
     bool loaded_ = false;
+    std::vector<float> axisAccel_;
+    std::vector<float> axisDecel_;
     std::string configPath_;
     std::string lastError_;
 };

@@ -4,7 +4,7 @@
 
 **版本**：根目录 [`VERSION`](VERSION)（当前 **0.1.0**）· [变更记录](CHANGELOG.md) · [发版说明](docs/VERSIONING.md) · 仓库 https://github.com/hucunzhen/MotionFlow
 
-**设计文档**：[上位机软件设计](docs/上位机软件设计.md)（与 [`上位机软件设计.xmind`](上位机软件设计.xmind) 同步：架构、实施路线、现场避坑、急停与 Flow/BAS 分工）· 导图批量更新：`scripts/patch-xmind-roadmap.py`
+**设计文档**：[上位机软件设计](docs/上位机软件设计.md)（与 [`上位机软件设计.xmind`](上位机软件设计.xmind) 同步：架构、实施路线、现场避坑、急停与 Flow/BAS 分工）· [刀尖 speed → SetForceSpeed → 实测 TCP](docs/tcp-speed-setforce-and-measurement.md) · 导图批量更新：`scripts/patch-xmind-roadmap.py`
 
 ## 项目规则
 
@@ -43,6 +43,7 @@
 | `motion.backend` | **`monitor`**：不直连卡，经 **PlatformMonitorClient** 读快照 / 发 MoveAbs、Stop、SetOp（需先起 `PlatformMonitor.exe`） |
 | `motion.link` / `endpoint` / `units` … | 未在 Connect 算子填写时用作默认值 |
 | `motion.toolOffsetJson` / `rotAxis` / `rotAbout` | **全局工具偏置**（配置编辑器维护）；TcpSpeed、DispatchPath 等共用 |
+| `motion.axisAccelJson` / `axisDecelJson` | **各轴加减速**（JSON 数组，与 `axisCount` 等长；线性 mm/s²，旋转轴度/s²）；Monitor 连接与下发路径时写入 ZAux |
 | `paths.rtsysHome` / `paths.zauxDllDir` | 直连时用于定位 RTSys / DLL（也可设环境变量 `MOTION_ZMOTION_BIN`） |
 
 `DispatchPath` / `DispatchPathBuffer` 仅在 **`direct`**（或 `local` 仿真）下可用；`monitor` 模式下会返回错误。
@@ -164,4 +165,5 @@ D:\work\MotionFlow\build-installer.bat
 
 ## 流程 JSON
 
-见 `samples/connect_dispatch_disconnect.flow.json`。
+见 `samples/connect_dispatch_disconnect.flow.json`。  
+**speed 与 MSPEED / 刀尖速度校验**：Studio 拖入「连接控制器 / 读轴状态 / 路径 Buffer 下发 / 断开连接」按 `samples/test-speed-vs-mspeed.md` 连线；或打开 `samples/test-speed-vs-joint-mspeed.flow.json`。

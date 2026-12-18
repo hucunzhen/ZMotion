@@ -72,6 +72,26 @@ public static class RecentFlowsStore
         }
     }
 
+    public static void Remove(string fullPath)
+    {
+        if (string.IsNullOrWhiteSpace(fullPath))
+            return;
+        try
+        {
+            fullPath = System.IO.Path.GetFullPath(fullPath);
+        }
+        catch
+        {
+            return;
+        }
+
+        var list = Load().ToList();
+        var removed = list.RemoveAll(e => string.Equals(e.Path, fullPath, StringComparison.OrdinalIgnoreCase));
+        if (removed == 0)
+            return;
+        SaveList(list);
+    }
+
     public static void SaveList(IReadOnlyList<RecentFlowEntry> entries)
     {
         try

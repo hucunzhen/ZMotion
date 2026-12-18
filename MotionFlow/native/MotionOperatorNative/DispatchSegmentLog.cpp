@@ -107,7 +107,7 @@ void LogDispatchMoveAbs(const char* category, DispatchLogMode mode, size_t segIn
     os << "seg " << segIndex << '/' << segTotal << ' ';
     if (tcpSpeedMode && tcpSpeedNominal > 0.) {
         os << "tcpV=" << std::fixed << std::setprecision(3) << tcpSpeedNominal << " lTcp=" << std::setprecision(4)
-           << lTcp << " lJoint=" << lJoint << " => ";
+           << lTcp << " lEff=" << lJoint << " T=" << std::setprecision(4) << (lTcp / tcpSpeedNominal) << "s => ";
     }
     if (forceSpeed > 0.f) {
         os << "ZAux_Direct_SetForceSpeed(0," << std::fixed << std::setprecision(3) << forceSpeed << ") ";

@@ -95,6 +95,10 @@ bool CheckRc(const char* api, int32_t rc, std::string& err)
         os << " (圆弧三点共线或几何无效)";
     else if (rc == 1002)
         os << " (运动缓冲满)";
+    else if (rc == 30001)
+        os << " (应答错误：检查 PVT ticks/段末速度/位置是否非法)";
+    else if (rc == 30006)
+        os << " (单次发送数据超限；多轴 PVT 请减小每批段数，四轴约≤6段/批)";
     err = os.str();
     return false;
 }
@@ -137,7 +141,9 @@ bool ZMotionBridge::EnsureLoaded(std::string& err)
     ZAux_Direct_SetDecel_ = LoadFn<SetDecelFn>(module_, "ZAux_Direct_SetDecel");
     ZAux_Direct_SetUnits_ = LoadFn<SetUnitsFn>(module_, "ZAux_Direct_SetUnits");
     ZAux_Direct_SetMerge_ = LoadFn<SetMergeFn>(module_, "ZAux_Direct_SetMerge");
+    ZAux_Direct_Base_ = LoadFn<DirectBaseFn>(module_, "ZAux_Direct_Base");
     ZAux_Direct_SetForceSpeed_ = LoadFn<SetForceSpeedFn>(module_, "ZAux_Direct_SetForceSpeed");
+    ZAux_Direct_GetForceSpeed_ = LoadFn<GetForceSpeedFn>(module_, "ZAux_Direct_GetForceSpeed");
     ZAux_Direct_SetStartMoveSpeed_ = LoadFn<SetStartMoveSpeedFn>(module_, "ZAux_Direct_SetStartMoveSpeed");
     ZAux_Direct_SetEndMoveSpeed_ = LoadFn<SetEndMoveSpeedFn>(module_, "ZAux_Direct_SetEndMoveSpeed");
     ZAux_Direct_MoveAbs_ = LoadFn<MoveAbsFn>(module_, "ZAux_Direct_MoveAbs");
@@ -165,6 +171,9 @@ bool ZMotionBridge::EnsureLoaded(std::string& err)
     ZAux_Direct_GetIn_ = LoadFn<GetInFn>(module_, "ZAux_Direct_GetIn");
     ZAux_Direct_SetOp_ = LoadFn<SetOpFn>(module_, "ZAux_Direct_SetOp");
     ZAux_Direct_GetOp_ = LoadFn<GetOpFn>(module_, "ZAux_Direct_GetOp");
+    ZAux_Direct_MultiMovePvtAbs_ =
+        LoadFn<MultiMovePvtAbsFn>(module_, "ZAux_Direct_MultiMovePvtAbs");
+    ZAux_Trigger_ = LoadFn<TriggerFn>(module_, "ZAux_Trigger");
 
     if (!ZAux_OpenEth_ || !ZAux_Close_ || !ZAux_Direct_SetAtype_ || !ZAux_Direct_SetSpeed_ ||
         !ZAux_Direct_SetAccel_ || !ZAux_Direct_SetDecel_ || !ZAux_Direct_SetUnits_ ||
@@ -237,8 +246,10 @@ bool ZMotionBridge::SetupAxis(ZmcHandle handle, int axis, float speed, float acc
         return false;
     if (!CheckRc("ZAux_Direct_SetUnits", ZAux_Direct_SetUnits_(handle, axis, units), err))
         return false;
-    if (!CheckRc("ZAux_Direct_SetSpeed", ZAux_Direct_SetSpeed_(handle, axis, speed), err))
-        return false;
+    if (speed >= 0.f) {
+        if (!CheckRc("ZAux_Direct_SetSpeed", ZAux_Direct_SetSpeed_(handle, axis, speed), err))
+            return false;
+    }
     if (!CheckRc("ZAux_Direct_SetAccel", ZAux_Direct_SetAccel_(handle, axis, accel), err))
         return false;
     if (!CheckRc("ZAux_Direct_SetDecel", ZAux_Direct_SetDecel_(handle, axis, decel), err))
@@ -246,10 +257,94 @@ bool ZMotionBridge::SetupAxis(ZmcHandle handle, int axis, float speed, float acc
     return true;
 }
 
+bool ZMotionBridge::ApplyAxisParams(ZmcHandle handle, int axis, float speed, float accel, float decel,
+    float units, std::string& err)
+{
+    if (axis < 0 || axis > 31) {
+        err = "invalid axis";
+        return false;
+    }
+    std::lock_guard<std::mutex> api(apiMu_);
+    if (speed >= 0.f) {
+        if (!CheckRc("ZAux_Direct_SetSpeed", ZAux_Direct_SetSpeed_(handle, axis, speed), err))
+            return false;
+    }
+    if (accel >= 0.f) {
+        if (!CheckRc("ZAux_Direct_SetAccel", ZAux_Direct_SetAccel_(handle, axis, accel), err))
+            return false;
+    }
+    if (decel >= 0.f) {
+        if (!CheckRc("ZAux_Direct_SetDecel", ZAux_Direct_SetDecel_(handle, axis, decel), err))
+            return false;
+    }
+    if (units >= 0.f) {
+        if (!CheckRc("ZAux_Direct_SetUnits", ZAux_Direct_SetUnits_(handle, axis, units), err))
+            return false;
+    }
+    return true;
+}
+
 bool ZMotionBridge::SetMerge(ZmcHandle handle, int masterAxis, bool on, std::string& err)
 {
     std::lock_guard<std::mutex> api(apiMu_);
     return CheckRc("ZAux_Direct_SetMerge", ZAux_Direct_SetMerge_(handle, masterAxis, on ? 1 : 0), err);
+}
+
+bool ZMotionBridge::DirectBase(ZmcHandle handle, int axisCount, const int* axisList, std::string& err)
+{
+    if (!ZAux_Direct_Base_) {
+        err.clear();
+        return true;
+    }
+    if (axisCount <= 0 || axisCount > 32 || !axisList) {
+        err = "invalid DirectBase args";
+        return false;
+    }
+    std::lock_guard<std::mutex> api(apiMu_);
+    return CheckRc("ZAux_Direct_Base",
+        ZAux_Direct_Base_(handle, axisCount, const_cast<int*>(axisList)), err);
+}
+
+bool ZMotionBridge::PrepareAxesForPvtAbs(ZmcHandle handle, int axisCount, std::string& err)
+{
+    if (axisCount <= 0 || axisCount > 32) {
+        err = "invalid axisCount for PVT";
+        return false;
+    }
+    int axes[32]{};
+    for (int a = 0; a < axisCount; ++a)
+        axes[a] = a;
+    if (!DirectBase(handle, axisCount, axes, err))
+        return false;
+    for (int a = 0; a < axisCount; ++a) {
+        if (!SetMerge(handle, a, true, err))
+            return false;
+    }
+    return true;
+}
+
+bool ZMotionBridge::RestoreMergeForBufferedSp(ZmcHandle handle, int axisCount, std::string& err)
+{
+    if (axisCount <= 1)
+        return true;
+    if (!SetMerge(handle, 0, false, err))
+        return false;
+    for (int a = 1; a < axisCount; ++a) {
+        if (!SetMerge(handle, a, true, err))
+            return false;
+    }
+    return true;
+}
+
+bool ZMotionBridge::GetForceSpeed(ZmcHandle handle, int axis, float& forceSpeed, std::string& err)
+{
+    forceSpeed = 0.f;
+    if (!ZAux_Direct_GetForceSpeed_) {
+        err = "ZAux_Direct_GetForceSpeed missing";
+        return false;
+    }
+    std::lock_guard<std::mutex> api(apiMu_);
+    return CheckRc("ZAux_Direct_GetForceSpeed", ZAux_Direct_GetForceSpeed_(handle, axis, &forceSpeed), err);
 }
 
 bool ZMotionBridge::WriteSpSegmentSpeed(ZmcHandle handle, int masterAxis, float pathSpeed, std::string& err)
@@ -265,13 +360,23 @@ bool ZMotionBridge::WriteSpSegmentSpeed(ZmcHandle handle, int masterAxis, float 
     if (!CheckRc("ZAux_Direct_SetForceSpeed", ZAux_Direct_SetForceSpeed_(handle, masterAxis, sp), err))
         return false;
     if (ZAux_Direct_SetStartMoveSpeed_) {
-        if (!CheckRc("ZAux_Direct_SetStartMoveSpeed", ZAux_Direct_SetStartMoveSpeed_(handle, masterAxis, loose),
-                err))
+        if (!CheckRc("ZAux_Direct_SetStartMoveSpeed", ZAux_Direct_SetStartMoveSpeed_(handle, masterAxis, loose), err))
             return false;
     }
     if (ZAux_Direct_SetEndMoveSpeed_) {
         if (!CheckRc("ZAux_Direct_SetEndMoveSpeed", ZAux_Direct_SetEndMoveSpeed_(handle, masterAxis, loose), err))
             return false;
+    }
+    if (ZAux_Direct_GetForceSpeed_) {
+        float readback = 0.f;
+        if (CheckRc("ZAux_Direct_GetForceSpeed", ZAux_Direct_GetForceSpeed_(handle, masterAxis, &readback), err)) {
+            const float tol = (std::max)(1.f, sp * 0.02f);
+            if (std::abs(readback - sp) > tol) {
+                NativeAppLogWarn("ZMotion",
+                    "SetForceSpeed axis=" + std::to_string(masterAxis) + " wrote=" + std::to_string(sp) +
+                        " readback=" + std::to_string(readback) + " mismatch");
+            }
+        }
     }
     return true;
 }
@@ -410,6 +515,34 @@ bool ZMotionBridge::MoveAbsSpLineWithAux(ZmcHandle handle, int axisCount, int sp
             return false;
     }
     return true;
+}
+
+bool ZMotionBridge::Trigger(ZmcHandle handle, std::string& err)
+{
+    if (!ZAux_Trigger_) {
+        err.clear();
+        return true;
+    }
+    std::lock_guard<std::mutex> api(apiMu_);
+    return CheckRc("ZAux_Trigger", ZAux_Trigger_(handle), err);
+}
+
+bool ZMotionBridge::MultiMovePvtAbs(ZmcHandle handle, int moveLen, int axisCount, const int* axisList,
+    const uint32_t* ticks, const float* absPos, const float* speeds, std::string& err)
+{
+    if (!ZAux_Direct_MultiMovePvtAbs_) {
+        err = "ZAux_Direct_MultiMovePvtAbs missing";
+        return false;
+    }
+    if (moveLen <= 0 || axisCount <= 0 || !axisList || !ticks || !absPos || !speeds) {
+        err = "invalid MultiMovePvtAbs args";
+        return false;
+    }
+    std::lock_guard<std::mutex> api(apiMu_);
+    return CheckRc("ZAux_Direct_MultiMovePvtAbs",
+        ZAux_Direct_MultiMovePvtAbs_(handle, moveLen, axisCount, const_cast<int*>(axisList),
+            const_cast<uint32_t*>(ticks), const_cast<float*>(absPos), const_cast<float*>(speeds)),
+        err);
 }
 
 bool ZMotionBridge::GetRemainBuffer(ZmcHandle handle, int masterAxis, int& remain, std::string& err)
@@ -574,26 +707,38 @@ bool ZMotionBridge::IsAxisMotionComplete(ZmcHandle handle, int axis, bool& compl
     return true;
 }
 
-bool ZMotionBridge::WaitAxesIdle(ZmcHandle handle, int axisCount, int timeoutMs, std::string& err)
+bool ZMotionBridge::WaitAxesIdle(ZmcHandle handle, int axisCount, int timeoutMs, std::string& err,
+    int onlyAxis)
 {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+    int stuckAxis = -1;
     while (std::chrono::steady_clock::now() < deadline) {
         bool allIdle = true;
-        {
-            std::lock_guard<std::mutex> api(apiMu_);
-            for (int a = 0; a < axisCount; ++a) {
-                int v = 0;
-                if (!CheckRc("ZAux_Direct_GetIfIdle", ZAux_Direct_GetIfIdle_(handle, a, &v), err))
-                    return false;
-                if (v != 1)
-                    allIdle = false;
+        for (int a = 0; a < axisCount; ++a) {
+            if (onlyAxis >= 0 && a != onlyAxis)
+                continue;
+            bool complete = false;
+            std::string aerr;
+            if (!IsAxisMotionComplete(handle, a, complete, aerr)) {
+                err = aerr;
+                return false;
+            }
+            if (!complete) {
+                allIdle = false;
+                stuckAxis = a;
             }
         }
         if (allIdle)
             return true;
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
-    err = "wait axes idle timeout";
+    if (stuckAxis >= 0) {
+        err = "wait axes idle timeout axis=" + std::to_string(stuckAxis) +
+              (onlyAxis >= 0 ? " (master-only wait)" : "") +
+              " — GetIfIdle!=1 and IDLE param not complete";
+    } else {
+        err = "wait axes idle timeout";
+    }
     return false;
 }
 

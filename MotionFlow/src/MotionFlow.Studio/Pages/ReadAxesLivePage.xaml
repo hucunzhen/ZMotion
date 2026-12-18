@@ -7,6 +7,8 @@
   <Grid RowDefinitions="Auto,*,Auto" Padding="12" RowSpacing="8">
     <VerticalStackLayout Grid.Row="0" Spacing="4">
       <Label x:Name="TitleLabel" FontSize="17" FontAttributes="Bold"/>
+      <Label x:Name="TcpSpeedLabel" FontSize="15" FontAttributes="Bold" TextColor="#1D4ED8"
+             LineBreakMode="WordWrap" Text="刀尖 TCP 速度: — mm/s"/>
       <Label x:Name="StatusLabel" FontSize="12" TextColor="{StaticResource Muted}" LineBreakMode="WordWrap"/>
     </VerticalStackLayout>
 

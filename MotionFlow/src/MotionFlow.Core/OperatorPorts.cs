@@ -30,6 +30,14 @@ public static class OperatorPorts
             new() { Name = "session", DisplayName = "会话", Direction = PortDirection.Output, Kind = PortKind.Data }
         ],
         ["Motion.Disconnect"] = DefaultExecPorts(),
+        ["Motion.SetAxisParams"] = DefaultExecPorts(),
+        ["Motion.SetSpeed"] = DefaultExecPorts(),
+        ["Motion.DispatchPathSync"] =
+        [
+            .. DefaultExecPorts(),
+            new() { Name = "pointsJson", DisplayName = "点列", Direction = PortDirection.Input, Kind = PortKind.Data },
+            new() { Name = "result", DisplayName = "结果", Direction = PortDirection.Output, Kind = PortKind.Data }
+        ],
         ["Motion.DispatchPath"] =
         [
             .. DefaultExecPorts(),
@@ -99,6 +107,7 @@ public static class OperatorPorts
         ["Traj.Concatenate"] = TrajOutOnly(),
         ["Traj.Spiral"] = TrajOutOnly(),
         ["Traj.Helix"] = TrajOutOnly(),
+        ["Traj.OutwardNormalAxis"] = TrajInOut(),
         ["Traj.TcpSpeed4Axis"] = TrajInOut(),
         ["Traj.Zigzag"] = TrajOutOnly(),
         ["Traj.PathMetrics"] = TrajMetricsPorts(),

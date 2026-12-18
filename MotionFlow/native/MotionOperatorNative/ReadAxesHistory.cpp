@@ -24,6 +24,7 @@ struct Pose4 {
 struct NodeHistory {
     std::vector<Pose4> trail;
     std::string latestAxesJson = "[]";
+    int samplePeriodMs = 0;
     std::uint64_t version = 0;
     /** 累计写入次数（只增不减）；trail 为滑动窗，同步游标应用本字段。 */
     std::uint64_t appendedTotal = 0;
@@ -93,7 +94,7 @@ void ReadAxesHistory_ClearAll()
     g_byNode.clear();
 }
 
-void ReadAxesHistory_Reset(const std::string& nodeId, const std::size_t maxTrailPoses)
+void ReadAxesHistory_Reset(const std::string& nodeId, const std::size_t maxTrailPoses, const int samplePeriodMs)
 {
     if (nodeId.empty())
         return;
@@ -101,6 +102,7 @@ void ReadAxesHistory_Reset(const std::string& nodeId, const std::size_t maxTrail
     g_byNode.erase(nodeId);
     NodeHistory h{};
     h.maxTrailPoses = maxTrailPoses;
+    h.samplePeriodMs = samplePeriodMs > 0 ? samplePeriodMs : 0;
     g_byNode[nodeId] = std::move(h);
 }
 
@@ -146,7 +148,8 @@ std::string ReadAxesHistory_BuildSyncJson(const std::string& nodeId, std::size_t
     std::lock_guard<std::mutex> lock(g_mu);
     auto it = g_byNode.find(nodeId);
     if (it == g_byNode.end()) {
-        return "{\"total\":0,\"trailWindow\":0,\"ackTotal\":0,\"version\":0,\"poses\":[],\"latestAxes\":[]}";
+        return "{\"total\":0,\"trailWindow\":0,\"ackTotal\":0,\"version\":0,\"samplePeriodMs\":0,\"poses\":[],"
+               "\"latestAxes\":[]}";
     }
     const auto& h = it->second;
     const std::uint64_t consumed = static_cast<std::uint64_t>(cursor);
@@ -167,7 +170,7 @@ std::string ReadAxesHistory_BuildSyncJson(const std::string& nodeId, std::size_t
     os.imbue(std::locale::classic());
     os << std::fixed << std::setprecision(6);
     os << "{\"total\":" << total << ",\"trailWindow\":" << window << ",\"ackTotal\":" << ackTotal
-       << ",\"version\":" << h.version << ",\"poses\":[";
+       << ",\"version\":" << h.version << ",\"samplePeriodMs\":" << h.samplePeriodMs << ",\"poses\":[";
     bool first = true;
     for (std::size_t i = startIdx; i < h.trail.size(); ++i) {
         if (!first)

@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <iomanip>
 #include <optional>
 #include <sstream>
@@ -68,6 +69,13 @@ std::optional<double> ParseOptionalDouble(const std::string& s)
     if (s.empty())
         return std::nullopt;
     return ParseDouble(s, 0.0);
+}
+
+/** 空参数 → -1（ZAux/Monitor 省略）；否则写入 float 值。 */
+float AxisParamOmitOr(const std::string& s)
+{
+    const auto v = ParseOptionalDouble(s);
+    return v ? static_cast<float>(*v) : -1.f;
 }
 
 bool ParseBool(const std::string& s, bool def)
@@ -165,6 +173,24 @@ bool FlowParamOverridesApp(const char* key, const std::string& value)
 
 } // namespace
 
+bool FindParamIgnoreCase(const std::map<std::string, std::string>& m, const char* key, std::string& out)
+{
+    if (!key)
+        return false;
+    auto it = m.find(key);
+    if (it != m.end()) {
+        out = it->second;
+        return true;
+    }
+    for (const auto& kv : m) {
+        if (_stricmp(kv.first.c_str(), key) == 0) {
+            out = kv.second;
+            return true;
+        }
+    }
+    return false;
+}
+
 std::string FlowGlobalOrNodeParam(const FlowOperatorContext* ctx, const FlowNode& node, const char* key,
     const std::string& def)
 {
@@ -177,14 +203,12 @@ std::string FlowGlobalOrNodeParam(const FlowOperatorContext* ctx, const FlowNode
     else if (strcmp(key, "rotAbout") == 0)
         app.ToolRotAbout(fromApp);
 
-    if (ctx && ctx->flowGlobals) {
-        auto it = ctx->flowGlobals->find(key);
-        if (it != ctx->flowGlobals->end() && FlowParamOverridesApp(key, it->second))
-            return it->second;
-    }
-    auto it = node.params.find(key);
-    if (it != node.params.end() && FlowParamOverridesApp(key, it->second))
-        return it->second;
+    std::string found;
+    if (ctx && ctx->flowGlobals && FindParamIgnoreCase(*ctx->flowGlobals, key, found) &&
+        FlowParamOverridesApp(key, found))
+        return found;
+    if (FindParamIgnoreCase(node.params, key, found) && FlowParamOverridesApp(key, found))
+        return found;
     return fromApp;
 }
 
@@ -225,7 +249,10 @@ void StartReadAxesStreamingMonitor(const FlowNode& node, MotionBoard& board, std
     if (maxTrailParam < 0)
         maxTrailParam = 0;
     const std::size_t maxTrailPoses = static_cast<std::size_t>(maxTrailParam);
-    ReadAxesHistory_Reset(node.id, maxTrailPoses);
+    int refreshForReset = ParseInt(Param(node, "refreshMs"), 0);
+    if (refreshForReset < 1)
+        refreshForReset = 1;
+    ReadAxesHistory_Reset(node.id, maxTrailPoses, refreshForReset);
     const std::string nodeId = node.id;
     session.worker = std::thread([&board, &flowActive, node, nodeId, &session]() {
         NativeAppLogInfo("ReadAxes",
@@ -351,10 +378,12 @@ int ExecuteMotionOperator(const std::string& type, const FlowNode& node, MotionB
             return Fail(board, err, board.LastMessage(), rc);
         return 0;
     }
-    if (type == "Motion.DispatchPath" || type == "Motion.DispatchPathBuffer") {
+    if (type == "Motion.DispatchPath" || type == "Motion.DispatchPathSync" || type == "Motion.DispatchPathBuffer") {
         int axisCount = ParseInt(Param(node, "axisCount"), 4);
         double speed = ParseDouble(Param(node, "speed"), 100.0);
         const int speedAxisCount = ParseInt(Param(node, "speedAxisCount"), 0);
+        const bool rotSeparateSp = ParseBool(Param(node, "rotSeparateSp"), false);
+        const double pvtTickMs = ParseDouble(Param(node, "pvtTickMs"), 1.0);
         const std::string interpMode = Param(node, "interpMode", "line");
         std::vector<std::vector<double>> points;
         if (!ResolvePointsInput(node, ctx, points, err))
@@ -384,7 +413,7 @@ int ExecuteMotionOperator(const std::string& type, const FlowNode& node, MotionB
                 NativeAppLogInfo("DispatchBuffer", op.str());
             }
             rc = board.DispatchPathBuffer(bufferId, axisCount, speed, points, append, interpMode, waitComplete,
-                speedAxisCount, tcpPtr, rotaryUnwrapAxis, logCmd);
+                speedAxisCount, tcpPtr, rotaryUnwrapAxis, logCmd, rotSeparateSp, pvtTickMs);
             if (rc != 0)
                 NativeAppLogWarn("DispatchBuffer",
                     "operator node=" + node.id + " rc=" + std::to_string(rc) + " msg=" + board.LastMessage());
@@ -393,7 +422,7 @@ int ExecuteMotionOperator(const std::string& type, const FlowNode& node, MotionB
                     "operator done node=" + node.id + " msg=" + board.LastMessage());
         } else {
             rc = board.DispatchPath(axisCount, speed, points, interpMode, speedAxisCount, tcpPtr, rotaryUnwrapAxis,
-                logCmd);
+                logCmd, rotSeparateSp, pvtTickMs);
         }
         if (rc != 0)
             return Fail(board, err, board.LastMessage(), rc);
@@ -453,6 +482,15 @@ int ExecuteMotionOperator(const std::string& type, const FlowNode& node, MotionB
     if (type == "Motion.SetSpeed") {
         int rc = board.SetSpeed(ParseInt(Param(node, "axis"), 0), ParseDouble(Param(node, "speed"), 100),
             ParseDouble(Param(node, "accel"), 500));
+        return rc != 0 ? Fail(board, err, board.LastMessage(), rc) : 0;
+    }
+    if (type == "Motion.SetAxisParams") {
+        const int axis = ParseInt(Param(node, "axis"), 0);
+        const float speed = AxisParamOmitOr(Param(node, "speed"));
+        const float accel = AxisParamOmitOr(Param(node, "accel"));
+        const float decel = AxisParamOmitOr(Param(node, "decel"));
+        const float units = AxisParamOmitOr(Param(node, "units"));
+        int rc = board.SetAxisParams(axis, speed, accel, decel, units);
         return rc != 0 ? Fail(board, err, board.LastMessage(), rc) : 0;
     }
     if (type == "Motion.EnableAxis") {

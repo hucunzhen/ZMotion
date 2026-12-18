@@ -7,6 +7,9 @@ namespace MotionFlow.Studio.Services;
 public sealed class ReadAxesLiveTelemetry
 {
     public const int MaxHistoryPoints = 240;
+    /** 刀尖速度滑动窗默认值（ms）；可被 ReadAxes 参数 tcpSpeedWindowMs 覆盖。 */
+    public const int DefaultTcpSpeedWindowMs = 400;
+    private const double TcpSpeedEmaAlpha = 0.35;
     public const int DefaultMaxTargetTrailPoses = 20000;
     /** maxTrailPoses=0 时 UI 侧仍保留硬上限，防止进程被 OOM 杀掉。 */
     public const int HardMaxTargetTrailPoses = 100_000;
@@ -33,6 +36,224 @@ public sealed class ReadAxesLiveTelemetry
             _byNode.Remove(nodeId);
         }
         Changed?.Invoke();
+    }
+
+    /// <summary>用关节采样推算刀尖线速度（mm/s），与 Traj/Dispatch 的 TCP 速度口径一致。</summary>
+    public void AdvanceTcpSpeedFromJoints(string nodeId, IReadOnlyList<ReadAxesHistorySync.PosePoint> joints,
+        TcpOffsetKinematics4 kin, double sampleIntervalSec, int smoothWindowMs = DefaultTcpSpeedWindowMs)
+    {
+        if (joints.Count == 0)
+            return;
+        if (sampleIntervalSec <= 1e-6)
+            sampleIntervalSec = 0.1;
+        smoothWindowMs = Math.Clamp(smoothWindowMs, 50, 60_000);
+
+        lock (_gate)
+        {
+            if (!_byNode.TryGetValue(nodeId, out var series))
+            {
+                series = new NodeSeries();
+                _byNode[nodeId] = series;
+            }
+            series.TcpSmoothWindowMs = smoothWindowMs;
+
+            var baseTicks = DateTime.UtcNow.Ticks;
+            var stepTicks = sampleIntervalSec > 1e-6
+                ? (long)(sampleIntervalSec * TimeSpan.TicksPerSecond)
+                : TimeSpan.TicksPerMillisecond * 10;
+            for (var i = 0; i < joints.Count; i++)
+            {
+                var p = joints[i];
+                var tick = baseTicks - stepTicks * (joints.Count - 1 - i);
+                AdvanceTcpSpeedCore(series, kin, p.X, p.Y, p.Z, p.RDeg, sampleIntervalSec, tick);
+            }
+        }
+
+        Changed?.Invoke();
+    }
+
+    public void AdvanceTcpSpeedFromAxesJson(string nodeId, string axesJson, TcpOffsetKinematics4 kin,
+        double sampleIntervalSec, int smoothWindowMs = DefaultTcpSpeedWindowMs)
+    {
+        if (string.IsNullOrWhiteSpace(axesJson))
+            return;
+        var samples = AxisSnapshotParser.ParseJson(axesJson);
+        if (samples.Count == 0)
+            return;
+
+        static double Pos(IReadOnlyList<AxisSample> list, int axis)
+        {
+            foreach (var s in list)
+            {
+                if (s.Axis == axis)
+                    return s.Position;
+            }
+            return 0;
+        }
+
+        lock (_gate)
+        {
+            if (!_byNode.TryGetValue(nodeId, out var series))
+            {
+                series = new NodeSeries();
+                _byNode[nodeId] = series;
+            }
+
+            series.TcpSmoothWindowMs = smoothWindowMs;
+            if (TryApplyTcpSpeedFromMspeedSamples(series, kin, samples))
+            {
+                Changed?.Invoke();
+                return;
+            }
+        }
+
+        var rotPos = Pos(samples, kin.RotAxis);
+        AdvanceTcpSpeedFromJoints(nodeId,
+            [new ReadAxesHistorySync.PosePoint(Pos(samples, 0), Pos(samples, 1), Pos(samples, 2), rotPos)],
+            kin, sampleIntervalSec, smoothWindowMs);
+    }
+
+    private static bool TryApplyTcpSpeedFromMspeedSamples(
+        NodeSeries series, TcpOffsetKinematics4 kin, IReadOnlyList<AxisSample> samples)
+    {
+        static float Vel(IReadOnlyList<AxisSample> list, int axis, out bool hasVel)
+        {
+            hasVel = false;
+            foreach (var s in list)
+            {
+                if (s.Axis != axis)
+                    continue;
+                if (s.Velocity is double v)
+                {
+                    hasVel = true;
+                    return (float)v;
+                }
+
+                return 0;
+            }
+
+            return 0;
+        }
+
+        var v0 = Vel(samples, 0, out var h0);
+        var v1 = Vel(samples, 1, out var h1);
+        var v2 = Vel(samples, 2, out var h2);
+        var rotAxis = kin.RotAxis;
+        var vr = Vel(samples, rotAxis, out _);
+        if (!h0 && !h1 && !h2)
+            return false;
+        static double Pos(IReadOnlyList<AxisSample> list, int axis)
+        {
+            foreach (var s in list)
+            {
+                if (s.Axis == axis)
+                    return s.Position;
+            }
+            return 0;
+        }
+
+        var rotPos = Pos(samples, rotAxis);
+        series.TcpSpeedMmPerSec = kin.TcpSpeedMmPerSecFromJointMspeed(
+            Pos(samples, 0), Pos(samples, 1), Pos(samples, 2), rotPos,
+            v0, v1, v2, vr);
+        return true;
+    }
+
+    public bool TryGetTcpSpeedMmPerSec(string nodeId, out double speed)
+    {
+        lock (_gate)
+        {
+            if (_byNode.TryGetValue(nodeId, out var series) && series.TcpSpeedMmPerSec.HasValue)
+            {
+                speed = series.TcpSpeedMmPerSec.Value;
+                return true;
+            }
+        }
+
+        speed = 0;
+        return false;
+    }
+
+    public bool TryGetTcpSessionAverageMmPerSec(string nodeId, out double speed, out int sampleSegments)
+    {
+        lock (_gate)
+        {
+            if (_byNode.TryGetValue(nodeId, out var series) && series.TcpSessionTimeSec > 1e-6)
+            {
+                speed = series.TcpSessionPathMm / series.TcpSessionTimeSec;
+                sampleSegments = series.TcpSessionSegments;
+                return true;
+            }
+        }
+
+        speed = 0;
+        sampleSegments = 0;
+        return false;
+    }
+
+    private static void AdvanceTcpSpeedCore(NodeSeries series, TcpOffsetKinematics4 kin, double j0, double j1,
+        double j2, double rDeg, double sampleIntervalSec, long sampleUtcTicks)
+    {
+        kin.ForwardTcp(j0, j1, j2, rDeg, out var tx, out var ty, out var tz);
+        if (series.HasTcpSample && series.LastSampleUtcTicks > 0)
+        {
+            var dxs = tx - series.LastTcpX;
+            var dys = ty - series.LastTcpY;
+            var dzs = tz - series.LastTcpZ;
+            var seg = Math.Sqrt(dxs * dxs + dys * dys + dzs * dzs);
+            series.TcpSessionPathMm += seg;
+            var dtSec = (sampleUtcTicks - series.LastSampleUtcTicks) / (double)TimeSpan.TicksPerSecond;
+            if (dtSec is > 1e-6 and < 30.0)
+                series.TcpSessionTimeSec += dtSec;
+            else if (sampleIntervalSec > 1e-6)
+                series.TcpSessionTimeSec += sampleIntervalSec;
+            series.TcpSessionSegments++;
+        }
+
+        series.TcpRecent.Enqueue((tx, ty, tz, sampleUtcTicks));
+        var windowTicks = (long)series.TcpSmoothWindowMs * TimeSpan.TicksPerMillisecond;
+        while (series.TcpRecent.Count > 1)
+        {
+            var oldest = series.TcpRecent.Peek();
+            if (sampleUtcTicks - oldest.UtcTicks <= windowTicks)
+                break;
+            series.TcpRecent.Dequeue();
+        }
+        const int maxQueue = 512;
+        while (series.TcpRecent.Count > maxQueue)
+            series.TcpRecent.Dequeue();
+
+        if (series.TcpRecent.Count >= 2)
+        {
+            var first = series.TcpRecent.Peek();
+            var dx = tx - first.X;
+            var dy = ty - first.Y;
+            var dz = tz - first.Z;
+            var dist = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            var spanSec = (sampleUtcTicks - first.UtcTicks) / (double)TimeSpan.TicksPerSecond;
+            if (spanSec > 1e-6)
+            {
+                var windowSpeed = dist / spanSec;
+                series.TcpSpeedMmPerSec = series.TcpSpeedMmPerSec is double prev
+                    ? prev + TcpSpeedEmaAlpha * (windowSpeed - prev)
+                    : windowSpeed;
+            }
+        }
+
+        series.LastTcpX = tx;
+        series.LastTcpY = ty;
+        series.LastTcpZ = tz;
+        series.LastSampleUtcTicks = sampleUtcTicks;
+        series.HasTcpSample = true;
+    }
+
+    private static int SmoothWindowSampleCount(double sampleIntervalSec, int smoothWindowMs)
+    {
+        if (sampleIntervalSec <= 1e-6)
+            sampleIntervalSec = 0.1;
+        smoothWindowMs = Math.Clamp(smoothWindowMs, 50, 60_000);
+        var n = (int)Math.Ceiling(smoothWindowMs / (sampleIntervalSec * 1000.0));
+        return Math.Clamp(n, 3, 50);
     }
 
     public void Push(string nodeId, IReadOnlyList<AxisSample> samples, bool includeVelocity)
@@ -142,9 +363,15 @@ public sealed class ReadAxesLiveTelemetry
         {
             if (!_byNode.TryGetValue(nodeId, out var series))
                 return [];
-            return series.Axes.Values.OrderBy(a => a.Axis)
+            var lines = series.Axes.Values.OrderBy(a => a.Axis)
                 .Select(a => FormatLegendLine(a, series.IncludeVelocity))
                 .ToList();
+            if (series.TcpSpeedMmPerSec is double tcpSp)
+            {
+                lines.Add("TCP " + tcpSp.ToString("0.0", CultureInfo.InvariantCulture) + " mm/s");
+            }
+
+            return lines;
         }
     }
 
@@ -209,6 +436,17 @@ public sealed class ReadAxesLiveTelemetry
         public Dictionary<int, AxisTrack> Axes { get; } = new();
         public List<TargetPose> TargetTrail { get; } = [];
         public int TrailVersion { get; set; }
+        public bool HasTcpSample { get; set; }
+        public double LastTcpX { get; set; }
+        public double LastTcpY { get; set; }
+        public double LastTcpZ { get; set; }
+        public double? TcpSpeedMmPerSec { get; set; }
+        public int TcpSmoothWindowMs { get; set; } = DefaultTcpSpeedWindowMs;
+        public double TcpSessionPathMm { get; set; }
+        public double TcpSessionTimeSec { get; set; }
+        public int TcpSessionSegments { get; set; }
+        public long LastSampleUtcTicks { get; set; }
+        public Queue<(double X, double Y, double Z, long UtcTicks)> TcpRecent { get; } = new();
     }
 
     private sealed class AxisTrack(int axis)

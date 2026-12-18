@@ -1,12 +1,127 @@
 #pragma once
 
+#include <condition_variable>
 #include <cstdint>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <shared_mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+/** 写独占、读共享。持有写锁的线程可以降成读锁，期间其它写进不来，读可以并行。 */
+class BoardRwLock {
+public:
+    BoardRwLock() = default;
+    BoardRwLock(const BoardRwLock&) = delete;
+    BoardRwLock& operator=(const BoardRwLock&) = delete;
+
+    void lock()
+    {
+        std::unique_lock<std::mutex> gate(gate_);
+        cv_.wait(gate, [&] { return !writerPending_ && writers_ == 0 && readers_ == 0; });
+        writers_ = 1;
+    }
+
+    void unlock()
+    {
+        std::lock_guard<std::mutex> gate(gate_);
+        writers_ = 0;
+        cv_.notify_all();
+    }
+
+    bool try_lock()
+    {
+        std::lock_guard<std::mutex> gate(gate_);
+        if (writerPending_ || writers_ != 0 || readers_ != 0)
+            return false;
+        writers_ = 1;
+        return true;
+    }
+
+    void lock_shared()
+    {
+        std::unique_lock<std::mutex> gate(gate_);
+        cv_.wait(gate, [&] { return !writerPending_ && writers_ == 0; });
+        ++readers_;
+    }
+
+    void unlock_shared()
+    {
+        std::lock_guard<std::mutex> gate(gate_);
+        if (--readers_ == 0)
+            cv_.notify_all();
+    }
+
+    bool try_lock_shared()
+    {
+        std::lock_guard<std::mutex> gate(gate_);
+        if (writerPending_ || writers_ != 0)
+            return false;
+        ++readers_;
+        return true;
+    }
+
+    /** 当前线程必须已持有写锁。降级后本线程算一个读者，其它写者继续等待。 */
+    void downgrade()
+    {
+        std::lock_guard<std::mutex> gate(gate_);
+        writers_ = 0;
+        ++readers_;
+        cv_.notify_all();
+    }
+
+    /** 当前线程必须是 downgrade 留下的那个读者。等其它读者离开后恢复写锁。 */
+    void upgrade()
+    {
+        std::unique_lock<std::mutex> gate(gate_);
+        --readers_;
+        writerPending_ = true;
+        cv_.wait(gate, [&] { return writers_ == 0 && readers_ == 0; });
+        writers_ = 1;
+        writerPending_ = false;
+        cv_.notify_all();
+    }
+
+private:
+    std::mutex gate_;
+    std::condition_variable cv_;
+    int readers_ = 0;
+    int writers_ = 0;
+    bool writerPending_ = false;
+};
+
+/** 把 unique_lock 持有的写锁降成读锁；restore 再升回写锁。析构时若尚未升回，则释放读锁。 */
+class BoardSharedSection {
+public:
+    explicit BoardSharedSection(std::unique_lock<BoardRwLock>& exclusive)
+    {
+        exclusive.mutex()->downgrade();
+        mu_ = exclusive.release();
+    }
+
+    BoardSharedSection(const BoardSharedSection&) = delete;
+    BoardSharedSection& operator=(const BoardSharedSection&) = delete;
+
+    void restore(std::unique_lock<BoardRwLock>& exclusive)
+    {
+        if (!mu_)
+            return;
+        mu_->upgrade();
+        exclusive = std::unique_lock<BoardRwLock>(*mu_, std::adopt_lock);
+        mu_ = nullptr;
+    }
+
+    ~BoardSharedSection()
+    {
+        if (mu_)
+            mu_->unlock_shared();
+    }
+
+private:
+    BoardRwLock* mu_ = nullptr;
+};
 
 struct TcpOffsetKinematics4;
 struct PointSeriesData;
@@ -25,11 +140,13 @@ public:
 
     int DispatchPath(int axisCount, double speed, const std::vector<std::vector<double>>& points,
         const std::string& interpMode = "line", int speedAxisCount = 0,
-        const TcpOffsetKinematics4* tcpPathLengthKin = nullptr, int rotaryUnwrapAxis = -1, int logCommands = 1);
+        const TcpOffsetKinematics4* tcpPathLengthKin = nullptr, int rotaryUnwrapAxis = -1, int logCommands = 1,
+        bool rotSeparateSp = false, double pvtTickMs = 1.0);
     int DispatchPathBuffer(int bufferId, int axisCount, double speed,
         const std::vector<std::vector<double>>& points, bool append, const std::string& interpMode = "line",
         bool waitComplete = true, int speedAxisCount = 0,
-        const TcpOffsetKinematics4* tcpPathLengthKin = nullptr, int rotaryUnwrapAxis = -1, int logCommands = 1);
+        const TcpOffsetKinematics4* tcpPathLengthKin = nullptr, int rotaryUnwrapAxis = -1, int logCommands = 1,
+        bool rotSeparateSp = false, double pvtTickMs = 1.0);
 
     /** positionSource: mpos（反馈，默认）| dpos（指令）。 */
     int ReadAxes(int axisCount, bool includeVelocity, std::string& axisDataJson,
@@ -50,6 +167,8 @@ public:
     int Home(int axis, int mode, double speed);
     int WaitDone(int axis, int timeoutMs);
     int SetSpeed(int axis, double speed, double accel);
+    /** speed/accel/decel/units 为负表示不写该项（ZAux/Monitor 省略字段）。 */
+    int SetAxisParams(int axis, float speed, float accel, float decel, float units);
     int EnableAxis(int axis, bool enable);
 
     int ReadDigitalIn(int bit, int count, std::string& bitsJson);
@@ -97,11 +216,12 @@ private:
     int RequireConnected();
     bool UsingZMotion() const { return useZMotion_ && zmcHandle_ != nullptr; }
     bool UsingMonitor() const { return useMonitor_ && connected_; }
-    int InitZMotionAxes(int axisCount, double speed);
+    /** setSpeedUpToAxis≥0 时仅对 [0,setSpeedUpToAxis) 写 SetSpeed，其余轴保留当前 SetSpeed（rotSeparateSp 用）。 */
+    int InitZMotionAxes(int axisCount, double speed, int setSpeedUpToAxis = -1);
     int SyncAxisStateFromZmc(int axisCount);
     bool IsAxisIdleUnlocked(int axis) const;
 
-    mutable std::mutex mu_;
+    mutable BoardRwLock mu_;
     bool connected_ = false;
     bool useZMotion_ = false;
     bool useMonitor_ = false;

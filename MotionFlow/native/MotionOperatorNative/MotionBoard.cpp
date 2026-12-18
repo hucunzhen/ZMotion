@@ -7,6 +7,7 @@
 #include "MonitorLink.h"
 #include "MotionAppConfig.h"
 #include "ZMotionBridge.h"
+#include "../../../PlatformFoundation/native/PlatformZMotion/PvtDispatch.h"
 
 #include <algorithm>
 #include <chrono>
@@ -73,15 +74,19 @@ int MotionBoard::Connect(const std::string& linkKind, const std::string& endpoin
                 "）；Studio 轨迹下发需要第二条网口连接，与 PlatformMonitor 并行，可能 OpenEth 阻塞");
     }
     if (reqMonitor) {
+        std::string err;
         if (connected_) {
             if (useMonitor_ && endpoint_ == reqEp) {
+                if (int xrc = MonitorLink::AcquireExclusive("MotionFlow", err)) {
+                    lastMessage_ = err;
+                    return xrc;
+                }
                 lastMessage_ = "already connected via PlatformMonitor";
                 return 0;
             }
             lastMessage_ = "already connected to " + endpoint_ + "; run Motion.Disconnect first";
             return 2;
         }
-        std::string err;
         if (int rc = MonitorLink::AttachWithWait(reqTimeout, err)) {
             lastMessage_ = err;
             return 11;
@@ -90,6 +95,11 @@ int MotionBoard::Connect(const std::string& linkKind, const std::string& endpoin
             MonitorLink::Detach();
             lastMessage_ = err;
             return 12;
+        }
+        if (int xrc = MonitorLink::AcquireExclusive("MotionFlow", err)) {
+            MonitorLink::Detach();
+            lastMessage_ = err;
+            return xrc;
         }
         useMonitor_ = true;
         useZMotion_ = false;
@@ -251,13 +261,13 @@ bool MotionBoard::IsAxisIdleUnlocked(int axis) const
 
 bool MotionBoard::IsAxisIdle(int axis) const
 {
-    std::lock_guard<std::mutex> lock(mu_);
+    std::shared_lock<BoardRwLock> lock(mu_);
     return IsAxisIdleUnlocked(axis);
 }
 
 bool MotionBoard::AllAxesIdle(int axisCount) const
 {
-    std::lock_guard<std::mutex> lock(mu_);
+    std::shared_lock<BoardRwLock> lock(mu_);
     for (int a = 0; a < axisCount; ++a) {
         if (!IsAxisIdleUnlocked(a))
             return false;
@@ -282,7 +292,7 @@ int MotionBoard::WaitAllAxesIdle(int axisCount, int timeoutMs, int onlyAxis, con
         }
         bool allIdle = false;
         {
-            std::lock_guard<std::mutex> lock(mu_);
+            std::shared_lock<BoardRwLock> lock(mu_);
             allIdle = true;
             for (int a = 0; a < axisCount; ++a) {
                 if (onlyAxis >= 0 && a != onlyAxis)
@@ -324,7 +334,7 @@ bool MotionBoard::AxesNearTargets(int axisCount, const float* targets, float tol
 {
     if (!targets || axisCount <= 0)
         return false;
-    std::lock_guard<std::mutex> lock(mu_);
+    std::shared_lock<BoardRwLock> lock(mu_);
     if (UsingZMotion() && zmcHandle_) {
         auto& z = ZMotionBridge::Instance();
         std::string err;
@@ -347,7 +357,7 @@ bool MotionBoard::AxesNearTargets(int axisCount, const float* targets, float tol
 
 bool MotionBoard::MotionQuiescent(int axisCount) const
 {
-    std::lock_guard<std::mutex> lock(mu_);
+    std::shared_lock<BoardRwLock> lock(mu_);
     if (axisCount <= 0)
         axisCount = axisCount_;
     if (axisCount > axisCount_)
@@ -359,19 +369,31 @@ bool MotionBoard::MotionQuiescent(int axisCount) const
     return true;
 }
 
-int MotionBoard::InitZMotionAxes(int axisCount, double speed)
+int MotionBoard::InitZMotionAxes(int axisCount, double speed, int setSpeedUpToAxis)
 {
     if (!UsingZMotion())
         return 0;
     auto& z = ZMotionBridge::Instance();
     std::string err;
     const float sp = static_cast<float>(std::max(speed, 1.0));
-    const float accel = std::max(sp * 10.f, 100.f);
     const float units = zmotionUnits_ > 0.f ? zmotionUnits_ : 1000.f;
     for (int a = 0; a < axisCount; ++a) {
-        if (!z.SetupAxis(zmcHandle_, a, sp, accel, accel, units, err)) {
+        float accel = 0.f;
+        float decel = 0.f;
+        MotionAppConfig::Instance().AxisAccelDecel(a, accel, decel);
+        if (accel <= 0.f)
+            accel = std::max(sp * 10.f, 100.f);
+        if (decel <= 0.f)
+            decel = accel;
+        const float axisSp =
+            setSpeedUpToAxis < 0 || a < setSpeedUpToAxis ? sp : -1.f;
+        if (!z.SetupAxis(zmcHandle_, a, axisSp, accel, decel, units, err)) {
             lastMessage_ = err;
             return 13;
+        }
+        if (axisSp < 0.f && setSpeedUpToAxis >= 0) {
+            NativeAppLogInfo("DispatchPath",
+                "InitZMotionAxes keep SetSpeed axis#" + std::to_string(a) + " (rotSeparateSp)");
         }
     }
     // 连续插补/SP：主轴 0，从轴 1..N-1 开启 merge，避免旋转轴单独攒 SP 队列滞后停不下来。
@@ -437,14 +459,42 @@ double RowValue(const std::vector<double>& row, int axis)
     return axis >= 0 && axis < static_cast<int>(row.size()) ? row[static_cast<size_t>(axis)] : 0.0;
 }
 
-/** MotionFlow 内部 pathLen/超时/FORCE_SPEED 比例用的「计速轴数」，口径≠卡内合成速度，仅作估算。默认四轴按 XYZ=3。 */
+/** pathLen/超时用的计速轴数。显式 speedAxisCount>0 时尊重之；否则用全部参与插补轴（与 MoveAbsSp 轴列表一致）。 */
 int ResolveSpeedAxisCount(int axisCount, int speedAxisCount)
 {
     if (axisCount <= 0)
         return 0;
     if (speedAxisCount > 0)
         return std::min(speedAxisCount, axisCount);
-    return axisCount > 3 ? 3 : axisCount;
+    return axisCount;
+}
+
+bool UseRotSeparateSp(int axisCount, int speedAxes, bool rotSeparateSp)
+{
+    return rotSeparateSp && speedAxes > 0 && speedAxes < axisCount;
+}
+
+bool QueueLineMoveAbs(ZMotionBridge& z, ZmcHandle handle, int axisCount, int speedAxes, const float* pos,
+    float segSp, bool useForceSp, bool rotSeparateSp, std::string& err)
+{
+    if (UseRotSeparateSp(axisCount, speedAxes, rotSeparateSp)) {
+        if (!z.MoveAbsMulti(handle, speedAxes, pos, err, useForceSp ? segSp : 0.f))
+            return false;
+        for (int a = speedAxes; a < axisCount; ++a) {
+            if (!z.MoveAbsOne(handle, a, pos[a], err))
+                return false;
+        }
+        return true;
+    }
+    return z.MoveAbsMulti(handle, axisCount, pos, err, useForceSp ? segSp : 0.f);
+}
+
+bool QueueLineMoveAbsSp(ZMotionBridge& z, ZmcHandle handle, int axisCount, int speedAxes, const float* pos,
+    float segSp, bool rotSeparateSp, std::string& err)
+{
+    if (UseRotSeparateSp(axisCount, speedAxes, rotSeparateSp))
+        return z.MoveAbsSpLineWithAux(handle, axisCount, speedAxes, pos, segSp, err);
+    return z.MoveAbsSpMulti(handle, axisCount, pos, segSp, err);
 }
 
 /** MSpherical(MSphericalSp) 平面插补轴数：仅 XYZ；第 4/5 轴用 helical4/5，不能放进 piAxislist。 */
@@ -493,8 +543,8 @@ double SegmentLengthForSpeed(const std::vector<double>& from, const std::vector<
 }
 
 /**
- * TCP 目标速度 V_tcp → 本段 ZAux SetForceSpeed 合成速度。
- * 启发式 T≈L_tcp/V_tcp，FORCE_SPEED≈L_plan/T；L_plan 为 speedAxisCount 对应关节轴位移（四轴默认 XYZ=3）。
+ * TCP V_tcp → SetForceSpeed。约定段时长 T=L_tcp/V_tcp（刀尖定义），合成路程 L_eff 用 TcpSynthesisLengthMm
+ * （旋转轴贡献换算成刀尖 mm）。F=L_eff/T=V_tcp·L_eff/L_tcp；实测刀尖 V≈L_tcp/T_meas 应与 V_tcp 接近。
  */
 float SegmentForceSpeed(double tcpSpeed, const std::vector<double>& from, const std::vector<double>& to,
     int jointLengthAxes, const TcpOffsetKinematics4* tcpKin, double* outLTcp = nullptr, double* outLJoint = nullptr)
@@ -507,20 +557,36 @@ float SegmentForceSpeed(double tcpSpeed, const std::vector<double>& from, const 
     if (!tcpKin)
         return fallback;
     const double lTcp = tcpKin->TcpDistance(from, to);
-    const double lJoint = SegmentLength(from, to, std::max(1, jointLengthAxes));
+    const int lenAxes = std::max(1, jointLengthAxes);
+    const double lEff = tcpKin->TcpSynthesisLengthMm(from, to, lenAxes);
     if (outLTcp)
         *outLTcp = lTcp;
     if (outLJoint)
-        *outLJoint = lJoint;
+        *outLJoint = lEff;
     if (lTcp < 1e-9)
         return fallback;
     const double vTcp = tcpSpeed > 0. ? tcpSpeed : 100.;
-    if (lJoint < 1e-9)
-        return fallback;
-    const double scaled = lJoint * vTcp / lTcp;
+    const double t = lTcp / vTcp;
+    const double scaled = (t > 1e-12) ? (lEff / t) : vTcp;
     const float sp = static_cast<float>(scaled);
     return sp < 1.f ? 1.f : sp;
 }
+
+namespace {
+constexpr int SetSpeedCapForDispatch(bool rotSeparateSp, int speedAxes, int axisCount)
+{
+    if (rotSeparateSp && speedAxes > 0 && speedAxes < axisCount)
+        return speedAxes;
+    return -1;
+}
+
+/** PVT 段速在 MultiMovePvtAbs 中给出；轴 SPEED 必须高于各轴段末速，不能等于刀尖 mm/s。 */
+double PvtAxisSpeedCeiling(double cmdSpeed)
+{
+    const double v = cmdSpeed > 1.0 ? cmdSpeed : 100.0;
+    return std::max(v * 50.0, 1000.0);
+}
+} // namespace
 
 std::vector<double> RowAsVector(const std::vector<double>& row, int axisCount)
 {
@@ -628,9 +694,34 @@ std::string NormalizeInterpMode(std::string mode)
     const std::string m = ToLowerAscii(mode.empty() ? "line" : mode);
     if (m == "spacearc" || m == "space_arc" || m == "arc3d" || m == "sphere" || m == "m_spherical")
         return "spaceArc";
+    if (m == "pvt" || m == "pvtabs" || m == "multimovepvtabs")
+        return "pvt";
     if (mode.find("立体") != std::string::npos || mode.find("圆弧") != std::string::npos)
         return "spaceArc";
     return "line";
+}
+
+PvtDispatchConfig MakeBoardPvtConfig(int axisCount, double speed, int speedAxisCount, double pvtTickMs,
+    const TcpOffsetKinematics4* tcpKin, bool waitComplete, int logCommands, const char* logCategory)
+{
+    PvtDispatchConfig cfg;
+    cfg.plan.axisCount = axisCount;
+    cfg.plan.cmdSpeed = speed > 0. ? speed : 100.;
+    cfg.plan.speedAxisCount = speedAxisCount;
+    cfg.plan.tickMs = pvtTickMs > 1e-4 ? pvtTickMs : 1.;
+    if (tcpKin) {
+        cfg.plan.tcp.useTcpPathLength = true;
+        cfg.plan.tcp.offsetX = tcpKin->offsetX;
+        cfg.plan.tcp.offsetY = tcpKin->offsetY;
+        cfg.plan.tcp.offsetZ = tcpKin->offsetZ;
+        cfg.plan.tcp.rotAxis = tcpKin->rotAxis;
+        cfg.plan.tcp.rotAbout = tcpKin->rotAbout;
+    }
+    cfg.waitComplete = waitComplete;
+    cfg.triggerBeforeQueue = true;
+    cfg.logCommands = std::clamp(logCommands, 0, 2);
+    cfg.logCategory = logCategory ? logCategory : "DispatchPath";
+    return cfg;
 }
 
 struct Vec3d {
@@ -737,7 +828,7 @@ void AppendSpaceArcSamples(const std::vector<double>& startRow, const std::vecto
     }
 }
 
-void AnimateLocalPolyline(std::unique_lock<std::mutex>& lock, std::mutex& mu,
+void AnimateLocalPolyline(std::unique_lock<BoardRwLock>& lock, BoardRwLock& mu,
     const std::vector<std::vector<double>>& simPoints, int axisCount, int speedAxisCount, double speed,
     std::vector<double>& axisPos, std::vector<double>& axisVel, std::vector<bool>& axisMoving,
     const TcpOffsetKinematics4* tcpKin = nullptr)
@@ -785,7 +876,7 @@ void AnimateLocalPolyline(std::unique_lock<std::mutex>& lock, std::mutex& mu,
                 : std::clamp((t * pathLen - accLen) / segLen, 0.0, 1.0);
             const auto& p0 = simPoints[seg - 1];
             const auto& p1 = simPoints[seg];
-            std::lock_guard<std::mutex> again(mu);
+            std::lock_guard<BoardRwLock> again(mu);
             for (int a = 0; a < axisCount; ++a) {
                 const double v0 = RowValue(p0, a);
                 const double v1 = RowValue(p1, a);
@@ -819,17 +910,13 @@ std::vector<std::vector<double>> DensifySpaceArcPath(const std::vector<std::vect
 
 int MotionBoard::DispatchPath(int axisCount, double speed,
     const std::vector<std::vector<double>>& points, const std::string& interpMode, int speedAxisCount,
-    const TcpOffsetKinematics4* tcpPathLengthKin, int rotaryUnwrapAxis, int logCommands)
+    const TcpOffsetKinematics4* tcpPathLengthKin, int rotaryUnwrapAxis, int logCommands, bool rotSeparateSp,
+    double pvtTickMs)
 {
     const DispatchLogMode logMode = static_cast<DispatchLogMode>(std::clamp(logCommands, 0, 2));
-    std::unique_lock<std::mutex> lock(mu_);
+    std::unique_lock<BoardRwLock> lock(mu_);
     if (int rc = RequireConnected())
         return rc;
-    if (UsingMonitor()) {
-        lastMessage_ =
-            "DispatchPath 在 motion.backend=monitor 下请由 PlatformMonitor 执行轨迹，或改 motion.backend=direct";
-        return 24;
-    }
     if (axisCount <= 0 || axisCount > 32) {
         lastMessage_ = "invalid axisCount";
         return 2;
@@ -856,8 +943,95 @@ int MotionBoard::DispatchPath(int axisCount, double speed,
         return 5;
     }
 
+    if (MotionAppConfig::Instance().UseMonitorBackend()) {
+        std::string monErr;
+        if (!MonitorLink::IsAttached()) {
+            if (int arc = MonitorLink::AttachWithWait(0, monErr)) {
+                lastMessage_ = monErr;
+                return 11;
+            }
+        }
+        if (int lrc = MonitorLink::EnsureExclusiveForMotion(monErr)) {
+            lastMessage_ = monErr;
+            return lrc;
+        }
+        // 写锁降成读锁：下发仍占着锁，其它写进不来，ReadAxes 可以共享读。
+        BoardSharedSection shared(lock);
+        const int mrc = MonitorLink::DispatchPath(axisCount, speed, points, interpMode, speedAxisCount,
+            tcpPathLengthKin, rotaryUnwrapAxis, logCommands, rotSeparateSp,
+            static_cast<float>(pvtTickMs), monErr);
+        shared.restore(lock);
+        if (mrc != 0) {
+            lastMessage_ = monErr.empty() ? "PMON DispatchPath failed" : monErr;
+            return mrc;
+        }
+        EnsureAxisState(axisCount);
+        PmonSnapshotView snap{};
+        if (MonitorLink::ReadSnapshot(snap, monErr) == 0) {
+            const int n = std::min(axisCount, static_cast<int>(snap.axisCount));
+            for (int a = 0; a < n; ++a) {
+                axisPos_[static_cast<size_t>(a)] = snap.axes[a].mpos;
+                axisMoving_[static_cast<size_t>(a)] = snap.axes[a].idle == 0;
+            }
+        }
+        lastMessage_ = "dispatched " + std::to_string(points.size()) + " points via PlatformMonitor (" + mode +
+                       ")";
+        return 0;
+    }
+
     std::vector<std::vector<double>> pathPoints =
         mode == "spaceArc" ? DensifySpaceArcPath(points, axisCount) : points;
+
+    if (mode == "pvt" && UsingZMotion()) {
+        if (rotSeparateSp)
+            NativeAppLogInfo("DispatchPath", "interpMode=pvt ignores rotSeparateSp");
+        if (int rc = InitZMotionAxes(axisCount, PvtAxisSpeedCeiling(speed), -1))
+            return rc;
+        auto& z = ZMotionBridge::Instance();
+        if (!z.HasMultiMovePvtAbs()) {
+            lastMessage_ = "ZAux_Direct_MultiMovePvtAbs unavailable; update zauxdll.dll";
+            return 19;
+        }
+        if (int rc = SyncAxisStateFromZmc(axisCount))
+            return rc;
+        std::vector<double> startPos(static_cast<size_t>(axisCount));
+        for (int a = 0; a < axisCount; ++a)
+            startPos[static_cast<size_t>(a)] = axisPos_[static_cast<size_t>(a)];
+        std::vector<std::vector<double>> pvtPoints = points;
+        if (rotaryUnwrapAxis >= 0 && rotaryUnwrapAxis < axisCount) {
+            double shift = 0.0;
+            const double mpos = axisPos_[static_cast<size_t>(rotaryUnwrapAxis)];
+            if (RebaseRotaryAxisNearMpos(pvtPoints, rotaryUnwrapAxis, mpos, shift)) {
+                NativeAppLogInfo("DispatchPath",
+                    "rotAxis#" + std::to_string(rotaryUnwrapAxis) + " rebase shift=" + std::to_string(shift) +
+                        "deg mpos=" + std::to_string(mpos));
+            }
+        }
+        PvtDispatchConfig cfg = MakeBoardPvtConfig(axisCount, speed, speedAxisCount, pvtTickMs, tcpPathLengthKin, true,
+            static_cast<int>(logMode), "DispatchPath");
+        LogDispatchBegin("DispatchPath", "DispatchPath(pvt)", logMode, axisCount, speed, mode, pvtPoints.size(), -1,
+            tcpPathLengthKin != nullptr);
+        std::string err;
+        lock.unlock();
+        const int qrc = DispatchPvtAbsPath(z, zmcHandle_, axisCount, startPos, pvtPoints, cfg,
+            [] { return FlowRunScope::ShouldAbort(); }, err);
+        lock.lock();
+        if (qrc != 0) {
+            lastMessage_ = err.empty() ? "pvt dispatch failed" : err;
+            if (qrc == 901)
+                return FlowRunScope::kUserStoppedRc;
+            return qrc;
+        }
+        const auto& last = pvtPoints.back();
+        for (int a = 0; a < axisCount; ++a) {
+            axisPos_[static_cast<size_t>(a)] = RowValue(last, a);
+            axisVel_[static_cast<size_t>(a)] = 0.0;
+            axisMoving_[static_cast<size_t>(a)] = false;
+        }
+        lastMessage_ = "dispatched " + std::to_string(points.size()) + " points via ZMotion (pvt), axes=" +
+                       std::to_string(axisCount) + ", tickMs=" + std::to_string(cfg.plan.tickMs);
+        return 0;
+    }
     LogDispatchBegin("DispatchPath", "DispatchPath", logMode, axisCount, speed, mode, pathPoints.size(), -1,
         tcpPathLengthKin != nullptr);
 
@@ -875,7 +1049,7 @@ int MotionBoard::DispatchPath(int axisCount, double speed,
         int waitRc = WaitAllAxesIdle(axisCount, segTimeoutMs, waitAxis);
         const bool atTarget = AxesNearTargets(axisCount, pos.data(), tol);
         if (waitRc != 0 && !atTarget) {
-            std::lock_guard<std::mutex> again(mu_);
+            std::lock_guard<BoardRwLock> again(mu_);
             lastMessage_ = "wait segment " + std::to_string(segIndex) + "/" + std::to_string(segTotal) +
                            " timeout " + std::to_string(segTimeoutMs) + "ms; " +
                            FormatAxisDiag(zmcHandle_, axisCount, pos.data());
@@ -889,7 +1063,7 @@ int MotionBoard::DispatchPath(int axisCount, double speed,
     };
 
     if (UsingZMotion()) {
-        if (int rc = InitZMotionAxes(axisCount, speed))
+        if (int rc = InitZMotionAxes(axisCount, speed, SetSpeedCapForDispatch(rotSeparateSp, speedAxes, axisCount)))
             return rc;
         auto& z = ZMotionBridge::Instance();
         std::string err;
@@ -939,7 +1113,8 @@ int MotionBoard::DispatchPath(int axisCount, double speed,
                 : static_cast<float>(speed > 0. ? speed : 100.);
             LogDispatchMoveAbs("DispatchPath", logMode, segIndex, segTotal, axisCount, segFrom, toPos,
                 tcpPathLengthKin ? segSp : 0.f, false, speed, tcpPathLengthKin != nullptr, lTcp, lJoint);
-            if (!z.MoveAbsMulti(zmcHandle_, axisCount, pos.data(), err, tcpPathLengthKin ? segSp : 0.f)) {
+            if (!QueueLineMoveAbs(z, zmcHandle_, axisCount, speedAxes, pos.data(), segSp, tcpPathLengthKin != nullptr,
+                    rotSeparateSp, err)) {
                 lastMessage_ = err;
                 return 15;
             }
@@ -1053,7 +1228,7 @@ int MotionBoard::DispatchPath(int axisCount, double speed,
 int MotionBoard::DispatchPathBuffer(int bufferId, int axisCount, double speed,
     const std::vector<std::vector<double>>& points, bool append, const std::string& interpMode,
     bool waitComplete, int speedAxisCount, const TcpOffsetKinematics4* tcpPathLengthKin, int rotaryUnwrapAxis,
-    int logCommands)
+    int logCommands, bool rotSeparateSp, double pvtTickMs)
 {
     const DispatchLogMode logMode = static_cast<DispatchLogMode>(std::clamp(logCommands, 0, 2));
     {
@@ -1064,14 +1239,10 @@ int MotionBoard::DispatchPathBuffer(int bufferId, int axisCount, double speed,
               << " zmotion=" << (UsingZMotion() ? "true" : "false");
         NativeAppLogInfo("DispatchBuffer", enter.str());
     }
-    std::unique_lock<std::mutex> lock(mu_);
+    std::unique_lock<BoardRwLock> lock(mu_);
     if (int rc = RequireConnected()) {
         NativeAppLogWarn("DispatchBuffer", "RequireConnected rc=" + std::to_string(rc));
         return rc;
-    }
-    if (UsingMonitor()) {
-        lastMessage_ = "DispatchPathBuffer 在 monitor 模式下不可用；请用 PlatformMonitor 或 motion.backend=direct";
-        return 24;
     }
     if (bufferId < 0 || bufferId > 31) {
         lastMessage_ = "invalid bufferId";
@@ -1103,6 +1274,42 @@ int MotionBoard::DispatchPathBuffer(int bufferId, int axisCount, double speed,
         return 5;
     }
 
+    if (MotionAppConfig::Instance().UseMonitorBackend()) {
+        std::string monErr;
+        if (!MonitorLink::IsAttached()) {
+            if (int arc = MonitorLink::AttachWithWait(0, monErr)) {
+                lastMessage_ = monErr;
+                return 11;
+            }
+        }
+        if (int lrc = MonitorLink::EnsureExclusiveForMotion(monErr)) {
+            lastMessage_ = monErr;
+            return lrc;
+        }
+        // 写锁降成读锁：下发仍占着锁，其它写进不来，ReadAxes 可以共享读。
+        BoardSharedSection shared(lock);
+        const int mrc = MonitorLink::DispatchPathBuffer(bufferId, axisCount, speed, points, append, interpMode,
+            waitComplete, speedAxisCount, tcpPathLengthKin, rotaryUnwrapAxis, logCommands, rotSeparateSp,
+            static_cast<float>(pvtTickMs), monErr);
+        shared.restore(lock);
+        if (mrc != 0) {
+            lastMessage_ = monErr.empty() ? "PMON DispatchPathBuffer failed" : monErr;
+            return mrc;
+        }
+        PathBufferSlot& slot = pathBufferSlots_[bufferId];
+        if (!append) {
+            slot.chainOpen = true;
+            slot.axisCount = axisCount;
+        }
+        if (!waitComplete)
+            slot.chainOpen = true;
+        else
+            slot.chainOpen = false;
+        lastMessage_ = "buffer#" + std::to_string(bufferId) + " via PlatformMonitor, points=" +
+                       std::to_string(points.size()) + ", mode=" + mode;
+        return 0;
+    }
+
     PathBufferSlot& slot = pathBufferSlots_[bufferId];
     if (append) {
         if (!slot.chainOpen || slot.axisCount != axisCount) {
@@ -1116,6 +1323,71 @@ int MotionBoard::DispatchPathBuffer(int bufferId, int axisCount, double speed,
 
     if (UsingZMotion()) {
         auto& z = ZMotionBridge::Instance();
+        if (mode == "pvt") {
+            if (!z.HasMultiMovePvtAbs()) {
+                lastMessage_ = "ZAux_Direct_MultiMovePvtAbs unavailable; update zauxdll.dll";
+                return 19;
+            }
+            if (int rc = InitZMotionAxes(axisCount, PvtAxisSpeedCeiling(speed), -1))
+                return rc;
+            std::string err;
+            std::vector<std::vector<double>> pathPoints = points;
+            if (!append) {
+                NativeAppLogInfo("DispatchBuffer", "pvt CancelClearBuffer master=0");
+                if (!z.CancelClearBuffer(zmcHandle_, 0, err)) {
+                    lastMessage_ = err;
+                    return 15;
+                }
+                if (int rc = SyncAxisStateFromZmc(axisCount))
+                    return rc;
+                slot.plannedPos.resize(static_cast<size_t>(axisCount));
+                for (int a = 0; a < axisCount; ++a)
+                    slot.plannedPos[static_cast<size_t>(a)] = axisPos_[static_cast<size_t>(a)];
+                if (rotaryUnwrapAxis >= 0 && rotaryUnwrapAxis < axisCount) {
+                    double shift = 0.0;
+                    const double mpos = axisPos_[static_cast<size_t>(rotaryUnwrapAxis)];
+                    if (RebaseRotaryAxisNearMpos(pathPoints, rotaryUnwrapAxis, mpos, shift)) {
+                        NativeAppLogInfo("DispatchBuffer",
+                            "rotAxis#" + std::to_string(rotaryUnwrapAxis) + " rebase shift=" +
+                                std::to_string(shift) + "deg mpos=" + std::to_string(mpos));
+                    }
+                }
+            } else if (slot.plannedPos.size() != static_cast<size_t>(axisCount)) {
+                slot.plannedPos.resize(static_cast<size_t>(axisCount));
+                for (int a = 0; a < axisCount; ++a)
+                    slot.plannedPos[static_cast<size_t>(a)] = axisPos_[static_cast<size_t>(a)];
+            }
+            std::vector<double> plannedPos = slot.plannedPos;
+            if (plannedPos.size() != static_cast<size_t>(axisCount))
+                plannedPos = RowAsVector(pathPoints[0], axisCount);
+            if (rotSeparateSp)
+                NativeAppLogInfo("DispatchBuffer", "interpMode=pvt ignores rotSeparateSp");
+            PvtDispatchConfig cfg = MakeBoardPvtConfig(axisCount, speed, speedAxisCount, pvtTickMs, tcpPathLengthKin,
+                waitComplete, static_cast<int>(logMode), "DispatchBuffer");
+            LogDispatchBegin("DispatchBuffer", "DispatchPathBuffer(pvt)", logMode, axisCount, speed, mode,
+                pathPoints.size(), bufferId, tcpPathLengthKin != nullptr);
+            lock.unlock();
+            const int qrc = DispatchPvtAbsPath(z, zmcHandle_, axisCount, plannedPos, pathPoints, cfg,
+                [] { return FlowRunScope::ShouldAbort(); }, err);
+            lock.lock();
+            if (qrc != 0) {
+                lastMessage_ = err.empty() ? "pvt buffer failed" : err;
+                if (qrc == 901)
+                    return FlowRunScope::kUserStoppedRc;
+                return qrc;
+            }
+            const auto& last = pathPoints.back();
+            slot.plannedPos.resize(static_cast<size_t>(axisCount));
+            for (int a = 0; a < axisCount; ++a)
+                slot.plannedPos[static_cast<size_t>(a)] = RowValue(last, a);
+            if (!waitComplete)
+                slot.chainOpen = true;
+            else
+                slot.chainOpen = false;
+            lastMessage_ = "buffer#" + std::to_string(bufferId) + " pvt, points=" + std::to_string(points.size()) +
+                           ", wait=" + (waitComplete ? "1" : "0");
+            return 0;
+        }
         if (!z.HasBufferedMove()) {
             lastMessage_ = "ZAux_Direct_MoveAbsSp unavailable; update zauxdll or use Motion.DispatchPath";
             return 19;
@@ -1124,7 +1396,7 @@ int MotionBoard::DispatchPathBuffer(int bufferId, int axisCount, double speed,
             lastMessage_ = "ZAux_Direct_MSphericalSp missing; use interpMode=line or update zauxdll";
             return 17;
         }
-        if (int rc = InitZMotionAxes(axisCount, speed))
+        if (int rc = InitZMotionAxes(axisCount, speed, SetSpeedCapForDispatch(rotSeparateSp, speedAxes, axisCount)))
             return rc;
         std::string err;
         constexpr int kMaster = 0;
@@ -1198,10 +1470,11 @@ int MotionBoard::DispatchPathBuffer(int bufferId, int axisCount, double speed,
                 lastMessage_ = "flow stopped by user";
                 return FlowRunScope::kUserStoppedRc;
             }
-            if (!z.WaitBufferSpace(zHandle, kMaster, kBufWaitMs, err, 1)) {
+            const int needBuf = UseRotSeparateSp(axisCount, speedAxes, rotSeparateSp) ? 2 : 1;
+            if (!z.WaitBufferSpace(zHandle, kMaster, kBufWaitMs, err, needBuf)) {
                 lastMessage_ = err;
                 NativeAppLogWarn("DispatchBuffer",
-                    "WaitBufferSpace fail need>=1 queuedSeg=? err=" + err);
+                    "WaitBufferSpace fail need>=" + std::to_string(needBuf) + " queuedSeg=? err=" + err);
                 if (FlowRunScope::ShouldAbort())
                     return FlowRunScope::kUserStoppedRc;
                 return 18;
@@ -1219,11 +1492,10 @@ int MotionBoard::DispatchPathBuffer(int bufferId, int axisCount, double speed,
             ++cmdSegIndex;
             LogDispatchMoveAbs("DispatchBuffer", logMode, cmdSegIndex, progressTotal, axisCount, segFrom, toPos, segSp,
                 true, speed, tcpPathLengthKin != nullptr, lTcp, lJoint);
-            // line 缓冲：每点一条全轴 SP，避免 4 轴拆两条 MoveAbsSp 占满 zsimu 小缓冲。
             if (mode == "line") {
-                if (!z.MoveAbsSpMulti(zHandle, axisCount, pos.data(), segSp, err)) {
+                if (!QueueLineMoveAbsSp(z, zHandle, axisCount, speedAxes, pos.data(), segSp, rotSeparateSp, err)) {
                     lastMessage_ = err;
-                    NativeAppLogWarn("DispatchBuffer", "MoveAbsSpMulti fail err=" + err);
+                    NativeAppLogWarn("DispatchBuffer", "line MoveAbsSp fail err=" + err);
                     return 15;
                 }
                 if (!z.HasGetRemainBuffer()) {
@@ -1444,7 +1716,7 @@ int MotionBoard::DispatchPathBuffer(int bufferId, int axisCount, double speed,
                     }
                     bool auxIdle = true;
                     {
-                        std::lock_guard<std::mutex> g(mu_);
+                        std::shared_lock<BoardRwLock> g(mu_);
                         for (int a = speedAxes; a < axisCount; ++a) {
                             if (!IsAxisIdleUnlocked(a) || std::abs(axisVel_[static_cast<size_t>(a)]) > 1.5)
                                 auxIdle = false;
@@ -1691,8 +1963,35 @@ int MotionBoard::ReadAxesMonitorPoll(int axisCount, bool includeVelocity, const 
     std::vector<double> localMpos;
     std::vector<double> localDpos;
     std::vector<double> localVel;
+    bool observed = false;
     {
-        std::lock_guard<std::mutex> lock(mu_);
+        std::shared_lock<BoardRwLock> lock(mu_);
+        if (connected_ && axisCount_ >= axisCount &&
+            axisPos_.size() >= static_cast<size_t>(axisCount) &&
+            axisVel_.size() >= static_cast<size_t>(axisCount)) {
+            mon = useMonitor_;
+            zm = useZMotion_ && zmcHandle_ != nullptr;
+            h = zmcHandle_;
+            if (!(zm && useMpos && !ZMotionBridge::Instance().HasGetMpos())) {
+                if (!zm && !mon) {
+                    localPos.resize(static_cast<size_t>(axisCount));
+                    localMpos.resize(static_cast<size_t>(axisCount));
+                    localDpos.resize(static_cast<size_t>(axisCount));
+                    localVel.resize(static_cast<size_t>(axisCount));
+                    for (int a = 0; a < axisCount; ++a) {
+                        const double p = axisPos_[static_cast<size_t>(a)];
+                        localPos[static_cast<size_t>(a)] = p;
+                        localMpos[static_cast<size_t>(a)] = p;
+                        localDpos[static_cast<size_t>(a)] = p;
+                        localVel[static_cast<size_t>(a)] = axisVel_[static_cast<size_t>(a)];
+                    }
+                }
+                observed = true;
+            }
+        }
+    }
+    if (!observed) {
+        std::lock_guard<BoardRwLock> lock(mu_);
         if (int rc = RequireConnected())
             return rc;
         EnsureAxisState(axisCount);
@@ -1721,7 +2020,7 @@ int MotionBoard::ReadAxesMonitorPoll(int axisCount, bool includeVelocity, const 
         PmonSnapshotView snap{};
         std::string err;
         if (MonitorLink::ReadSnapshot(snap, err) != 0) {
-            std::lock_guard<std::mutex> lock(mu_);
+            std::lock_guard<BoardRwLock> lock(mu_);
             lastMessage_ = err;
             axisDataJson.clear();
             return 14;
@@ -1753,26 +2052,26 @@ int MotionBoard::ReadAxesMonitorPoll(int axisCount, bool includeVelocity, const 
             float scratch = 0.f;
             if (useMpos) {
                 if (!z.ReadAxis(h, a, true, mpos, mspeed, err, includeVelocity)) {
-                    std::lock_guard<std::mutex> lock(mu_);
+                    std::lock_guard<BoardRwLock> lock(mu_);
                     lastMessage_ = err;
                     axisDataJson.clear();
                     return 14;
                 }
                 if (!z.ReadAxis(h, a, false, dpos, scratch, err, false)) {
-                    std::lock_guard<std::mutex> lock(mu_);
+                    std::lock_guard<BoardRwLock> lock(mu_);
                     lastMessage_ = err;
                     axisDataJson.clear();
                     return 14;
                 }
             } else {
                 if (!z.ReadAxis(h, a, false, dpos, mspeed, err, includeVelocity)) {
-                    std::lock_guard<std::mutex> lock(mu_);
+                    std::lock_guard<BoardRwLock> lock(mu_);
                     lastMessage_ = err;
                     axisDataJson.clear();
                     return 14;
                 }
                 if (!z.ReadAxis(h, a, true, mpos, scratch, err, false)) {
-                    std::lock_guard<std::mutex> lock(mu_);
+                    std::lock_guard<BoardRwLock> lock(mu_);
                     lastMessage_ = err;
                     axisDataJson.clear();
                     return 14;
@@ -1811,8 +2110,8 @@ int MotionBoard::ReadAxesMonitorPoll(int axisCount, bool includeVelocity, const 
     }
     json << "]";
     axisDataJson = json.str();
-    {
-        std::lock_guard<std::mutex> lock(mu_);
+    // 下发线程可能正以读锁占着 mu_。写缓存用 try_lock，拿不到就跳过，采样结果已经在返回值里。
+    if (std::unique_lock<BoardRwLock> publish(mu_, std::try_to_lock); publish.owns_lock()) {
         lastAxesSamplePos_ = localPos;
         for (int a = 0; a < axisCount; ++a)
             axisVel_[static_cast<size_t>(a)] = localVel[static_cast<size_t>(a)];
@@ -1830,7 +2129,7 @@ int MotionBoard::ReadAxes(int axisCount, bool includeVelocity, std::string& axis
     if (rc != 0)
         return rc;
     const bool useMpos = ReadAxesUseMpos(positionSource);
-    std::lock_guard<std::mutex> lock(mu_);
+    std::lock_guard<BoardRwLock> lock(mu_);
     std::ostringstream display;
     display << std::fixed << std::setprecision(6);
     display << "Axis snapshot (" << axisCount << " axes @ " << endpoint_ << ", "
@@ -1851,7 +2150,7 @@ void MotionBoard::CopyAxisPositions(int axisCount, double* outPositions) const
 {
     if (!outPositions || axisCount <= 0)
         return;
-    std::lock_guard<std::mutex> lock(mu_);
+    std::shared_lock<BoardRwLock> lock(mu_);
     const bool useSample =
         lastAxesSamplePos_.size() >= static_cast<size_t>(axisCount) && !lastAxesSamplePos_.empty();
     const int n = std::min(axisCount, axisCount_);
@@ -1865,7 +2164,7 @@ void MotionBoard::CopyAxisPositions(int axisCount, double* outPositions) const
 
 int MotionBoard::MoveAbs(int axis, double position, double speed)
 {
-    std::unique_lock<std::mutex> lock(mu_);
+    std::unique_lock<BoardRwLock> lock(mu_);
     if (int rc = RequireConnected())
         return rc;
     EnsureAxisState(axisCount_);
@@ -1891,7 +2190,7 @@ int MotionBoard::MoveAbs(int axis, double position, double speed)
         }
         lock.unlock();
         if (int waitRc = WaitAllAxesIdle(axisCount_, 120000, 0)) {
-            std::lock_guard<std::mutex> again(mu_);
+            std::lock_guard<BoardRwLock> again(mu_);
             if (waitRc == 10) {
                 lastMessage_ = "wait axes idle timeout (monitor)";
                 return 16;
@@ -1915,7 +2214,7 @@ int MotionBoard::MoveAbs(int axis, double position, double speed)
         }
         lock.unlock();
         if (int waitRc = WaitAllAxesIdle(axisCount_, 120000, 0)) {
-            std::lock_guard<std::mutex> again(mu_);
+            std::lock_guard<BoardRwLock> again(mu_);
             if (waitRc == 10) {
                 lastMessage_ = "wait axes idle timeout (master axis 0)";
                 return 16;
@@ -1936,7 +2235,7 @@ int MotionBoard::MoveRel(int axis, double delta, double speed)
 {
     double target = 0;
     {
-        std::lock_guard<std::mutex> lock(mu_);
+        std::lock_guard<BoardRwLock> lock(mu_);
         if (int rc = RequireConnected())
             return rc;
         EnsureAxisState(axisCount_);
@@ -2031,14 +2330,76 @@ int MotionBoard::WaitDone(int axis, int timeoutMs)
     return 0;
 }
 
-int MotionBoard::SetSpeed(int axis, double speed, double accel)
+int MotionBoard::SetAxisParams(int axis, float speed, float accel, float decel, float units)
 {
-    (void)axis;
-    (void)accel;
+    std::lock_guard<BoardRwLock> lock(mu_);
     if (int rc = RequireConnected())
         return rc;
-    lastMessage_ = "set speed (sim) " + std::to_string(speed);
+    EnsureAxisState(std::max(axisCount_, axis + 1));
+    if (axis < 0 || axis >= 32) {
+        lastMessage_ = "invalid axis";
+        return 2;
+    }
+    if (speed < 0.f && accel < 0.f && decel < 0.f && units < 0.f) {
+        lastMessage_ = "SetAxisParams: no fields to apply";
+        return 4;
+    }
+    if (UsingMonitor()) {
+        std::string err;
+        if (!MonitorLink::IsAttached()) {
+            if (int arc = MonitorLink::AttachWithWait(0, err)) {
+                lastMessage_ = err;
+                return 11;
+            }
+        }
+        if (int lrc = MonitorLink::EnsureExclusiveForMotion(err)) {
+            lastMessage_ = err;
+            return lrc;
+        }
+        if (int mrc = MonitorLink::SetAxisParams(axis, speed, accel, decel, units, err)) {
+            lastMessage_ = err;
+            return mrc;
+        }
+        std::ostringstream os;
+        os << "SetAxisParams axis " << axis;
+        if (speed >= 0.f)
+            os << " speed=" << speed;
+        if (accel >= 0.f)
+            os << " accel=" << accel;
+        if (decel >= 0.f)
+            os << " decel=" << decel;
+        if (units >= 0.f)
+            os << " units=" << units;
+        os << " (via PlatformMonitor)";
+        lastMessage_ = os.str();
+        return 0;
+    }
+    if (UsingZMotion()) {
+        std::string err;
+        if (!ZMotionBridge::Instance().ApplyAxisParams(zmcHandle_, axis, speed, accel, decel, units, err)) {
+            lastMessage_ = err;
+            return 15;
+        }
+        std::ostringstream os;
+        os << "SetAxisParams axis " << axis;
+        if (speed >= 0.f)
+            os << " speed=" << speed;
+        if (accel >= 0.f)
+            os << " accel=" << accel;
+        if (decel >= 0.f)
+            os << " decel=" << decel;
+        if (units >= 0.f)
+            os << " units=" << units;
+        lastMessage_ = os.str();
+        return 0;
+    }
+    lastMessage_ = "SetAxisParams axis " + std::to_string(axis) + " (sim)";
     return 0;
+}
+
+int MotionBoard::SetSpeed(int axis, double speed, double accel)
+{
+    return SetAxisParams(axis, static_cast<float>(speed), static_cast<float>(accel), -1.f, -1.f);
 }
 
 int MotionBoard::EnableAxis(int axis, bool enable)

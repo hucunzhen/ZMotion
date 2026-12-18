@@ -31,7 +31,7 @@
     },
     {
       "id": "d1",
-      "type": "Motion.DispatchPath",
+      "type": "Motion.DispatchPathSync",
       "x": 200,
       "y": 80,
       "params": {

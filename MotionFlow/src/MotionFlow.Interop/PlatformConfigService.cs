@@ -78,6 +78,17 @@ public static class PlatformConfigService
         }
     }
 
+    public static bool TryGetAxisKinematicsJson(out string axisAccelJson, out string axisDecelJson)
+    {
+        axisAccelJson = "";
+        axisDecelJson = "";
+        if (!TryGetMotionString("axisAccelJson", out axisAccelJson))
+            axisAccelJson = "";
+        if (!TryGetMotionString("axisDecelJson", out axisDecelJson))
+            axisDecelJson = "";
+        return !string.IsNullOrWhiteSpace(axisAccelJson) || !string.IsNullOrWhiteSpace(axisDecelJson);
+    }
+
     public static bool TryGetToolSettings(out MotionToolSettings settings)
     {
         settings = default;

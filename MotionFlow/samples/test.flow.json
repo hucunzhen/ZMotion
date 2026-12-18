@@ -1,0 +1,210 @@
+﻿{
+  "version": 2,
+  "name": "motion-chain",
+  "nodes": [
+    {
+      "id": "76a33cd4",
+      "type": "Motion.Connect",
+      "x": 26,
+      "y": 213,
+      "params": {
+        "link": "simulator",
+        "endpoint": "127.0.0.1",
+        "timeoutMs": "2000"
+      }
+    },
+    {
+      "id": "f853b6bc",
+      "type": "Motion.Disconnect",
+      "x": 1145,
+      "y": 163,
+      "params": {}
+    },
+    {
+      "id": "c21f1639",
+      "type": "Traj.Arc3Point",
+      "x": 238,
+      "y": 78,
+      "params": {
+        "axisCount": "4",
+        "p1Json": "[10,0,0,0]",
+        "p2Json": "[0,10,0,0]",
+        "p3Json": "[-10,0,0,0]",
+        "plane": "XY",
+        "stepAngleDeg": "0.1"
+      }
+    },
+    {
+      "id": "ac8e65b9",
+      "type": "Traj.OutwardNormalAxis",
+      "x": 520,
+      "y": 222,
+      "params": {
+        "axisCount": "4",
+        "pointsJson": "[]",
+        "normalAxis": "3",
+        "normalOffsetDeg": "0"
+      }
+    },
+    {
+      "id": "47dbe954",
+      "type": "Motion.SetAxisParams",
+      "x": 247,
+      "y": 339,
+      "params": {
+        "axis": "3",
+        "speed": "100",
+        "accel": "10000",
+        "decel": "10000",
+        "units": "1000"
+      }
+    },
+    {
+      "id": "9ffa67d3",
+      "type": "Motion.ReadAxes",
+      "x": 919,
+      "y": 268,
+      "params": {
+        "axisCount": "4",
+        "includeVelocity": "true",
+        "positionSource": "mpos",
+        "refreshMs": "100",
+        "tcpSpeedWindowMs": "400",
+        "maxMonitorMs": "600000",
+        "maxTrailPoses": "20000",
+        "trailSpace": "tcp",
+        "stopInExpected": "1"
+      }
+    },
+    {
+      "id": "c293a747",
+      "type": "Motion.DispatchPathBuffer",
+      "x": 818,
+      "y": 107,
+      "params": {
+        "bufferId": "0",
+        "axisCount": "4",
+        "speed": "10",
+        "speedAxisCount": "3",
+        "rotSeparateSp": "false",
+        "append": "false",
+        "waitComplete": "",
+        "interpMode": "pvt",
+        "useTcpPathLength": "true",
+        "unwrapRotAxis": "true",
+        "logCommands": "summary",
+        "pvtTickMs": "1"
+      }
+    },
+    {
+      "id": "4d5a19f7",
+      "type": "Traj.TcpSpeed4Axis",
+      "x": 520,
+      "y": 40,
+      "params": {
+        "axisCount": "4",
+        "pointsJson": "[]",
+        "inputMode": "joint",
+        "stepMm": "1"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "76a33cd4",
+      "to": "c21f1639",
+      "fromPort": "execOut",
+      "toPort": "execIn",
+      "kind": "exec"
+    },
+    {
+      "from": "c21f1639",
+      "to": "ac8e65b9",
+      "fromPort": "execOut",
+      "toPort": "execIn",
+      "kind": "exec"
+    },
+    {
+      "from": "c21f1639",
+      "to": "ac8e65b9",
+      "fromPort": "pointsJson",
+      "toPort": "pointsIn",
+      "kind": "data"
+    },
+    {
+      "from": "76a33cd4",
+      "to": "47dbe954",
+      "fromPort": "execOut",
+      "toPort": "execIn",
+      "kind": "exec"
+    },
+    {
+      "from": "47dbe954",
+      "to": "ac8e65b9",
+      "fromPort": "execOut",
+      "toPort": "execIn",
+      "kind": "exec"
+    },
+    {
+      "from": "47dbe954",
+      "to": "9ffa67d3",
+      "fromPort": "execOut",
+      "toPort": "execIn",
+      "kind": "exec"
+    },
+    {
+      "from": "9ffa67d3",
+      "to": "f853b6bc",
+      "fromPort": "execOut",
+      "toPort": "execIn",
+      "kind": "exec"
+    },
+    {
+      "from": "c293a747",
+      "to": "f853b6bc",
+      "fromPort": "execOut",
+      "toPort": "execIn",
+      "kind": "exec"
+    },
+    {
+      "from": "c293a747",
+      "to": "9ffa67d3",
+      "fromPort": "result",
+      "toPort": "stopInBit",
+      "kind": "data"
+    },
+    {
+      "from": "ac8e65b9",
+      "to": "4d5a19f7",
+      "fromPort": "execOut",
+      "toPort": "execIn",
+      "kind": "exec"
+    },
+    {
+      "from": "ac8e65b9",
+      "to": "4d5a19f7",
+      "fromPort": "pointsJson",
+      "toPort": "pointsIn",
+      "kind": "data"
+    },
+    {
+      "from": "4d5a19f7",
+      "to": "c293a747",
+      "fromPort": "execOut",
+      "toPort": "execIn",
+      "kind": "exec"
+    },
+    {
+      "from": "4d5a19f7",
+      "to": "c293a747",
+      "fromPort": "pointsJson",
+      "toPort": "pointsJson",
+      "kind": "data"
+    }
+  ],
+  "globals": {
+    "ToolOffsetJson": "[10,10,10]",
+    "RotAxis": "3",
+    "RotAbout": "Z"
+  }
+}

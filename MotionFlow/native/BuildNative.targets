@@ -69,22 +69,29 @@
     <PropertyGroup>
       <_PfEditorRoot>$(MotionNativeRoot)..\..\PlatformFoundation\src\PlatformConfig.Editor</_PfEditorRoot>
       <_PfEditorExe />
-      <_PfEditorExe Condition="Exists('$(_PfEditorRoot)\bin\x64\$(MotionNativeConfiguration)\net9.0-windows\PlatformConfig.Editor.exe')">$(_PfEditorRoot)\bin\x64\$(MotionNativeConfiguration)\net9.0-windows\PlatformConfig.Editor.exe</_PfEditorExe>
-      <_PfEditorExe Condition="'$(_PfEditorExe)' == '' AND Exists('$(_PfEditorRoot)\bin\x64\$(MotionNativeConfiguration)\net9.0-windows\win-x64\PlatformConfig.Editor.exe')">$(_PfEditorRoot)\bin\x64\$(MotionNativeConfiguration)\net9.0-windows\win-x64\PlatformConfig.Editor.exe</_PfEditorExe>
+      <!-- 优先 win-x64：该目录才与 Studio RID 一致，且 CopyNativeDll 会把 native PlatformConfig.dll 放在同目录 -->
+      <_PfEditorExe Condition="Exists('$(_PfEditorRoot)\bin\x64\$(MotionNativeConfiguration)\net9.0-windows\win-x64\PlatformConfig.Editor.exe')">$(_PfEditorRoot)\bin\x64\$(MotionNativeConfiguration)\net9.0-windows\win-x64\PlatformConfig.Editor.exe</_PfEditorExe>
+      <_PfEditorExe Condition="'$(_PfEditorExe)' == '' AND Exists('$(_PfEditorRoot)\bin\x64\$(MotionNativeConfiguration)\net9.0-windows\PlatformConfig.Editor.exe')">$(_PfEditorRoot)\bin\x64\$(MotionNativeConfiguration)\net9.0-windows\PlatformConfig.Editor.exe</_PfEditorExe>
+      <_PfEditorExe Condition="'$(_PfEditorExe)' == '' AND Exists('$(_PfEditorRoot)\bin\$(MotionNativeConfiguration)\net9.0-windows\PlatformConfig.Editor.exe')">$(_PfEditorRoot)\bin\$(MotionNativeConfiguration)\net9.0-windows\PlatformConfig.Editor.exe</_PfEditorExe>
       <_PfEditorExe Condition="'$(_PfEditorExe)' == '' AND Exists('$(MotionNativeRoot)..\..\PlatformFoundation\dist\installer-publish\PlatformConfig.Editor.exe')">$(MotionNativeRoot)..\..\PlatformFoundation\dist\installer-publish\PlatformConfig.Editor.exe</_PfEditorExe>
       <_PfEditorDir Condition="'$(_PfEditorExe)' != ''">$([System.IO.Path]::GetDirectoryName('$(_PfEditorExe)'))</_PfEditorDir>
+      <_PfEditorNativeDll Condition="Exists('$(_PfEditorDir)\PlatformConfig.dll')">$(_PfEditorDir)\PlatformConfig.dll</_PfEditorNativeDll>
+      <_PfEditorNativeDll Condition="'$(_PfEditorNativeDll)' == '' AND Exists('$(_PfCfg)')">$(_PfCfg)</_PfEditorNativeDll>
     </PropertyGroup>
     <ItemGroup Condition="'$(_PfEditorExe)' != ''">
-      <_PfEditorPayload Include="$(_PfEditorDir)\PlatformConfig.Editor.exe" />
-      <_PfEditorPayload Include="$(_PfEditorDir)\PlatformConfig.Editor.dll" />
-      <_PfEditorPayload Include="$(_PfEditorDir)\PlatformConfig.Editor.deps.json" />
-      <_PfEditorPayload Include="$(_PfEditorDir)\PlatformConfig.Editor.runtimeconfig.json" />
-      <_PfEditorPayload Include="$(_PfEditorDir)\PlatformConfig.dll" />
+      <_PfEditorPayloadCandidate Include="$(_PfEditorDir)\PlatformConfig.Editor.exe" />
+      <_PfEditorPayloadCandidate Include="$(_PfEditorDir)\PlatformConfig.Editor.dll" />
+      <_PfEditorPayloadCandidate Include="$(_PfEditorDir)\PlatformConfig.Editor.deps.json" />
+      <_PfEditorPayloadCandidate Include="$(_PfEditorDir)\PlatformConfig.Editor.runtimeconfig.json" />
+      <_PfEditorPayloadCandidate Include="$(_PfEditorNativeDll)" Condition="'$(_PfEditorNativeDll)' != ''" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(_PfEditorExe)' != ''">
+      <_PfEditorPayload Include="@(_PfEditorPayloadCandidate)" Condition="Exists('%(Identity)')" />
     </ItemGroup>
     <Copy SourceFiles="@(_PfEditorPayload)"
           DestinationFolder="$(TargetDir)"
           SkipUnchangedFiles="true"
-          Condition="'$(_PfEditorExe)' != ''" />
+          Condition="'@(_PfEditorPayload)' != ''" />
     <Message Importance="high" Text="[MotionFlow] PlatformConfig.Editor → $(TargetDir)"
              Condition="'$(_PfEditorExe)' != ''" />
     <Warning Text="未找到 PlatformConfig.Editor.exe（请先 dotnet build PlatformFoundation\src\PlatformConfig.Editor）。Studio「配置编辑器」将从源码目录启动。"
