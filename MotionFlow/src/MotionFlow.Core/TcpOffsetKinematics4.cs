@@ -85,6 +85,14 @@ public sealed class TcpOffsetKinematics4
         vz = ms2 + voz;
     }
 
+    public double? FromMspeedSample(ReadAxesHistorySync.PosePoint pose, double[]? v)
+    {
+        if (v is not { Length: 4 } || !v.All(double.IsFinite)) return null;
+        double speed = TcpSpeedMmPerSecFromJointMspeed(pose.X, pose.Y, pose.Z, pose.RDeg,
+            v[0], v[1], v[2], v[3]);
+        return double.IsFinite(speed) ? speed : null;
+    }
+
     public double TcpSpeedMmPerSecFromJointMspeed(
         double j0, double j1, double j2, double rotDeg,
         double ms0, double ms1, double ms2, double rotMsDegPerSec)

@@ -99,6 +99,10 @@ PORTS: dict[str, list] = {
     "Traj.OutwardNormalAxis": TrajInOut(),
     "Traj.TcpSpeed4Axis": TrajInOut(),
     "Traj.Zigzag": TrajOut(),
+    "Traj.Ellipse": TrajOut(),
+    "Traj.SineWave": TrajOut(),
+    "Traj.FigureEight": TrajOut(),
+    "Traj.Rose": TrajOut(),
     "Traj.PathMetrics": TrajMetrics(),
     "Traj.FromCsv": TrajOut(),
 }
@@ -254,15 +258,8 @@ DESC_BY_OP: dict[tuple[str, str], str] = {
     ("Motion.ReadAxes", "positionSource"): "mpos：测量位置 MPOS（反馈，推荐）。\ndpos：指令位置 DPOS。",
     ("Motion.ReadAxes", "trailSpace"): "3D 窗口坐标系恒为关节轴 0–2；本参数保留供后续导出/扩展，当前不改变 3D 显示。",
     ("Motion.ReadAxes", "rotAbout"): "预留与工具旋转相关扩展；3D 显示当前未使用。",
-    ("Motion.ReadAxes", "includeVelocity"): (
-        "true：采样 JSON 含 velocity（线性轴为 mm/s 量级，与 MPOS 用户单位一致）。\nfalse：仅位置，轨迹更密。"
-    ),
-    ("Motion.ReadAxes", "refreshMs"): (
-        "后台采样间隔；界面推算 TCP 速度时用同一间隔（Native sync 带回 samplePeriodMs）。过小会加重网口读轴负载。"
-    ),
-    ("Motion.ReadAxes", "tcpSpeedWindowMs"): (
-        "刀尖速度显示：在最近约该时长内刀尖位移÷时间，并带 EMA。与 Dispatch 的 speed 目标无关；密路径看「全程均速」更接近实际。"
-    ),
+    ("Motion.ReadAxes", "includeVelocity"): "启用后使用 XYZ 轴 MSPEED（mm/s）及旋转轴 MSPEED（度/s）换算 TCP 速度。关闭后仅显示位置。",
+    ("Motion.ReadAxes", "refreshMs"): "后台采样间隔，仅用于调度采集，不参与 MSPEED 速度计算。",
     ("Motion.MoveAbs", "speed"): MOTION_SPEED,
     ("Motion.MoveRel", "speed"): MOTION_SPEED,
     ("Motion.Jog", "speed"): MOTION_SPEED,

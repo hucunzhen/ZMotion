@@ -68,6 +68,10 @@ std::set<std::string> ImplementedOperatorTypes()
         "Traj.HelixFourthAxis",
         "Traj.TcpSpeed4Axis",
         "Traj.Zigzag",
+        "Traj.Ellipse",
+        "Traj.SineWave",
+        "Traj.FigureEight",
+        "Traj.Rose",
         "Traj.PathMetrics",
         "Traj.FromCsv",
     };

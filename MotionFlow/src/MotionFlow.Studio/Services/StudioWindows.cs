@@ -97,7 +97,7 @@ public static class StudioWindows
     public static void OpenReadAxesLive(FlowEditorContext ctx, string nodeId)
     {
         var key = ReadAxesLiveKey(nodeId);
-        if (WindowByNodeId.TryGetValue(key, out var existing) && existing.Page is ReadAxesLivePage live)
+        if (WindowByNodeId.TryGetValue(key, out var existing) && existing.Page is ContentPage { Content: ReadAxesLivePage live })
         {
             live.BeginCollection();
             BringToFront(existing);
@@ -106,7 +106,13 @@ public static class StudioWindows
 
         OpenForNode(
             key,
-            () => new ReadAxesLivePage(ctx, nodeId),
+            () => {
+                var view = new ReadAxesLivePage(ctx, nodeId);
+                var page = new ContentPage { Content = view };
+                page.Appearing += (_, _) => view.BeginCollection();
+                page.Disappearing += (_, _) => view.MarkCollectionEnded();
+                return page;
+            },
             "轴状态采集",
             760,
             640);
@@ -115,7 +121,7 @@ public static class StudioWindows
     public static void NotifyReadAxesLiveCompleted(string nodeId)
     {
         var key = ReadAxesLiveKey(nodeId);
-        if (WindowByNodeId.TryGetValue(key, out var w) && w.Page is ReadAxesLivePage page)
+        if (WindowByNodeId.TryGetValue(key, out var w) && w.Page is ContentPage { Content: ReadAxesLivePage page })
             page.MarkCollectionEnded();
     }
 
@@ -127,7 +133,7 @@ public static class StudioWindows
         {
             if (!key.StartsWith(prefix, StringComparison.Ordinal))
                 continue;
-            if (WindowByNodeId.TryGetValue(key, out var w) && w.Page is ReadAxesLivePage page)
+            if (WindowByNodeId.TryGetValue(key, out var w) && w.Page is ContentPage { Content: ReadAxesLivePage page })
                 page.MarkCollectionEnded();
         }
     }

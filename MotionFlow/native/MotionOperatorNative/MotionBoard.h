@@ -150,13 +150,13 @@ public:
 
     /** positionSource: mpos（反馈，默认）| dpos（指令）。 */
     int ReadAxes(int axisCount, bool includeVelocity, std::string& axisDataJson,
-        const std::string& positionSource = "mpos");
+        const std::string& positionSource = "mpos", double* velocities = nullptr);
     /**
      * 流式 ReadAxes 后台线程专用：缩短 MotionBoard 持锁；ZMotion 读位置在锁外，且可按需跳过 MSPEED。
      * outPositions 至少 axisCount 个 double；可 nullptr 表示不写。
      */
     int ReadAxesMonitorPoll(int axisCount, bool includeVelocity, const std::string& positionSource,
-        std::string& axisDataJson, double* outPositions);
+        std::string& axisDataJson, double* outPositions, double* velocities = nullptr, unsigned* sequence = nullptr);
     /** 复制最近一次 ReadAxes 采样位置（与 positionSource 一致）。 */
     void CopyAxisPositions(int axisCount, double* outPositions) const;
 
@@ -225,6 +225,7 @@ private:
     bool connected_ = false;
     bool useZMotion_ = false;
     bool useMonitor_ = false;
+    unsigned long long dispatchLease_ = 0;
     void* zmcHandle_ = nullptr;
     std::string linkKind_;
     std::string endpoint_;

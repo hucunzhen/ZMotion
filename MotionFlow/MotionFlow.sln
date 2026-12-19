@@ -21,6 +21,10 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MotionOperatorNative", "nat
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PlatformFoundation.Logging", "..\PlatformFoundation\src\PlatformFoundation.Logging\PlatformFoundation.Logging.csproj", "{D7926F06-D792-46F7-9C5B-FB7C48A5E8AA}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MotionFlow.Tests", "tests\MotionFlow.Tests\MotionFlow.Tests.csproj", "{6D1EE26D-9B5A-475D-9639-E64D2A2CD590}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -103,8 +107,23 @@ Global
 		{D7926F06-D792-46F7-9C5B-FB7C48A5E8AA}.Release|x64.Build.0 = Release|x64
 		{D7926F06-D792-46F7-9C5B-FB7C48A5E8AA}.Release|x86.ActiveCfg = Release|Any CPU
 		{D7926F06-D792-46F7-9C5B-FB7C48A5E8AA}.Release|x86.Build.0 = Release|Any CPU
+		{6D1EE26D-9B5A-475D-9639-E64D2A2CD590}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6D1EE26D-9B5A-475D-9639-E64D2A2CD590}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6D1EE26D-9B5A-475D-9639-E64D2A2CD590}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{6D1EE26D-9B5A-475D-9639-E64D2A2CD590}.Debug|x64.Build.0 = Debug|Any CPU
+		{6D1EE26D-9B5A-475D-9639-E64D2A2CD590}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{6D1EE26D-9B5A-475D-9639-E64D2A2CD590}.Debug|x86.Build.0 = Debug|Any CPU
+		{6D1EE26D-9B5A-475D-9639-E64D2A2CD590}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6D1EE26D-9B5A-475D-9639-E64D2A2CD590}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6D1EE26D-9B5A-475D-9639-E64D2A2CD590}.Release|x64.ActiveCfg = Release|Any CPU
+		{6D1EE26D-9B5A-475D-9639-E64D2A2CD590}.Release|x64.Build.0 = Release|Any CPU
+		{6D1EE26D-9B5A-475D-9639-E64D2A2CD590}.Release|x86.ActiveCfg = Release|Any CPU
+		{6D1EE26D-9B5A-475D-9639-E64D2A2CD590}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{6D1EE26D-9B5A-475D-9639-E64D2A2CD590} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

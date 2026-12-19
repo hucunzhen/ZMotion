@@ -10,8 +10,8 @@ using GfxPoint = Microsoft.Maui.Graphics.PointF;
 
 namespace MotionFlow.Studio.Pages;
 
-/// <summary>流程运行时自动弹出的轴状态采集：仅 3D 目标轨迹（条纹球 + 路径）。</summary>
-public partial class ReadAxesLivePage : ContentPage
+/// <summary>内嵌轴状态采集：仅 3D 目标轨迹（条纹球 + 路径）。</summary>
+public partial class ReadAxesLivePage : ContentView
 {
     private readonly FlowEditorContext _ctx;
     private readonly string _nodeId;
@@ -59,10 +59,8 @@ public partial class ReadAxesLivePage : ContentPage
         _ctx.LiveAxisTelemetry.ResetNode(_nodeId);
         _targetDrawable.InvalidateTrailCache();
         BindHeader();
-        SyncTrailFromNative();
         RefreshData();
         StartTimer();
-        StatusLabel.Text = "采集中…";
     }
 
     public void MarkCollectionEnded()
@@ -72,7 +70,7 @@ public partial class ReadAxesLivePage : ContentPage
         _collectionEnded = true;
         StopTimer();
         RefreshData();
-        StatusLabel.Text += "  ·  本步采集已结束（窗口可保留查看）";
+        StatusLabel.Text += "  ·  本步采集已结束";
     }
 
     private void InvalidateTarget()
@@ -98,7 +96,8 @@ public partial class ReadAxesLivePage : ContentPage
             StringComparison.OrdinalIgnoreCase);
         _uiRefreshIntervalMs = refreshMs <= 0 ? 33 : Math.Clamp(refreshMs / 2, 8, 33);
         var tcpTrail = TcpOffsetKinematics4.IsTcpTrailSpace(node.Params);
-        var spaceLabel = tcpTrail ? "3D 刀尖 TCP（motion.toolOffsetJson）" : "3D 坐标 轴0–2（关节位置）";
+        var source = node.Params.GetValueOrDefault("positionSource", "mpos").ToUpperInvariant();
+        var spaceLabel = tcpTrail ? $"3D 刀尖 TCP · {source}" : "3D 坐标 轴0–2（关节位置）";
         TitleLabel.Text = refreshMs <= 0
             ? $"轴状态 · {axisCount} 轴  ·  {spaceLabel}（单次采集 · Native）"
             : $"轴状态 · {axisCount} 轴  ·  {spaceLabel}  ·  Native 后台 {refreshMs} ms  ·  界面 {_uiRefreshIntervalMs} ms  ·  {(inclVel ? "含速度" : "不含速度")}";
@@ -228,51 +227,14 @@ public partial class ReadAxesLivePage : ContentPage
         _panDrag = false;
     }
 
-    private string BuildTcpSpeedLabel(int tcpSpeedWindowMs, int samplePeriodMs)
-    {
-        if (!_ctx.LiveAxisTelemetry.TryGetTcpSpeedMmPerSec(_nodeId, out var tcpSp))
-            return "刀尖 TCP 速度: — mm/s（等待第二帧采样…）";
-
-        var win = tcpSp.ToString("0.0", CultureInfo.InvariantCulture);
-        var sb = new System.Text.StringBuilder();
-        sb.Append("刀尖 TCP 速度: ").Append(win).Append(" mm/s（滑动窗 ").Append(tcpSpeedWindowMs)
-            .Append(" ms · 采样 ").Append(samplePeriodMs).Append(" ms · toolOffset）");
-        if (_ctx.LiveAxisTelemetry.TryGetTcpSessionAverageMmPerSec(_nodeId, out var avgSp, out var segs) && segs >= 2)
-        {
-            sb.Append("  ·  全程均速 ").Append(avgSp.ToString("0.0", CultureInfo.InvariantCulture))
-                .Append(" mm/s（").Append(segs).Append(" 段）");
-        }
-
-        return sb.ToString();
-    }
-
-    private void ReadParamsFromNode(out int axisCount, out bool includeVelocity, out int refreshMs,
-        out int maxTrailPoses, out int tcpSpeedWindowMs)
+    private void ReadParamsFromNode(out int axisCount, out bool includeVelocity, out int maxTrailPoses)
     {
         var node = _ctx.FindNode(_nodeId);
         var p = node?.Params;
         axisCount = ParseInt(p, "axisCount", 4);
         includeVelocity = string.Equals(p?.GetValueOrDefault("includeVelocity"), "true",
             StringComparison.OrdinalIgnoreCase);
-        refreshMs = ParseInt(p, "refreshMs", 1000);
-        if (refreshMs > 0)
-            refreshMs = Math.Clamp(refreshMs, 1, 3_600_000);
         maxTrailPoses = Math.Max(0, ParseInt(p, "maxTrailPoses", ReadAxesLiveTelemetry.DefaultMaxTargetTrailPoses));
-        tcpSpeedWindowMs = Math.Clamp(ParseInt(p, "tcpSpeedWindowMs", ReadAxesLiveTelemetry.DefaultTcpSpeedWindowMs),
-            50, 60_000);
-    }
-
-    protected override void OnAppearing()
-    {
-        base.OnAppearing();
-        if (!_collectionEnded)
-            BeginCollection();
-    }
-
-    protected override void OnDisappearing()
-    {
-        StopTimer();
-        base.OnDisappearing();
     }
 
     private static int ParseInt(IReadOnlyDictionary<string, string>? p, string key, int def)
@@ -320,8 +282,7 @@ public partial class ReadAxesLivePage : ContentPage
 
     private void SyncTrailFromNativeCore()
     {
-        ReadParamsFromNode(out _, out var includeVelocity, out var refreshMs, out var maxTrailPoses,
-            out var tcpSpeedWindowMs);
+        ReadParamsFromNode(out var axisCount, out var includeVelocity, out var maxTrailPoses);
 
         var connected = NativeRuntimeAxes.IsConnected;
 
@@ -342,25 +303,20 @@ public partial class ReadAxesLivePage : ContentPage
             && TcpOffsetKinematics4.TryFromDocument(_ctx.Document, out var kin))
             posesForUi = ReadAxesTrailTransform.MapPoses(sync.NewPoses, kin);
 
-        if (posesForUi.Count > 0 || !string.IsNullOrWhiteSpace(sync.LatestAxesJson))
+        if (posesForUi.Count > 0 || (_nativeTrailCursor > prevCursor && !string.IsNullOrWhiteSpace(sync.LatestAxesJson)))
             _ctx.LiveAxisTelemetry.AppendTrailPoses(_nodeId, posesForUi, sync.LatestAxesJson, includeVelocity,
                 maxTrailPoses);
 
-        var periodMs = sync.SamplePeriodMs > 0 ? sync.SamplePeriodMs : refreshMs;
-        if (periodMs < 1)
-            periodMs = 1;
-        var sampleDtSec = periodMs / 1000.0;
-        if (TcpOffsetKinematics4.TryFromDocument(_ctx.Document, out var tcpKin))
+        TcpOffsetKinematics4.TryFromDocument(_ctx.Document, out var tcpKin);
+        if (sync.NewPoses.Count > 0)
         {
-            if (sync.NewPoses.Count > 0)
-                _ctx.LiveAxisTelemetry.AdvanceTcpSpeedFromJoints(_nodeId, sync.NewPoses, tcpKin, sampleDtSec,
-                    tcpSpeedWindowMs);
-            else if (!string.IsNullOrWhiteSpace(sync.LatestAxesJson))
-                _ctx.LiveAxisTelemetry.AdvanceTcpSpeedFromAxesJson(_nodeId, sync.LatestAxesJson, tcpKin, sampleDtSec,
-                    tcpSpeedWindowMs);
+            double? speed = sync.Mspeed.Length == sync.NewPoses.Count
+                ? tcpKin.FromMspeedSample(sync.NewPoses[^1],sync.Mspeed[^1]) : null;
+            _ctx.LiveAxisTelemetry.UpdateTcpSpeed(_nodeId,speed);
         }
-
-        var tcpSpeedText = BuildTcpSpeedLabel(tcpSpeedWindowMs, periodMs);
+        var tcpSpeedText = _ctx.LiveAxisTelemetry.TryGetTcpSpeedMmPerSec(_nodeId,out var current)
+            ? $"刀尖 TCP 速度 · MSPEED　{current:F3} mm/s"
+            : "刀尖 TCP 速度 · 暂无四轴 MSPEED 数据";
         if (MainThread.IsMainThread)
             TcpSpeedLabel.Text = tcpSpeedText;
         else
@@ -377,26 +333,21 @@ public partial class ReadAxesLivePage : ContentPage
         var connHint = connected ? "" : "  ·  板卡未连接（仍显示已缓冲轨迹）";
         if (_ctx.LiveAxisTelemetry.TryGetTargetPose(_nodeId, out var pose))
         {
-            var units = MotionUnitContext.Default;
-            if (MotionAppConfigLoader.ResolveConfigPath() is { } cfgPath)
-                MotionDisplayUnits.TryLoadFromConfigFile(cfgPath, out units);
-            else
-                units = new MotionUnitContext(4, FlowGlobals.ParseRotAxis(_ctx.Document.Globals));
+            var units = new MotionUnitContext(axisCount, tcpKin.RotAxis);
             var rot = units.RotAxis;
             var prefix = _collectionEnded ? "最后" : "采集中";
             string F(double v, int axis) =>
                 MotionDisplayUnits.FormatPosition((float)v, axis, units, 4);
             StatusLabel.Text =
-                $"{prefix} {DateTime.Now:HH:mm:ss.fff}  ·  轨迹 {trailN} 点{windowHint}  ·  " +
+                $"{prefix}  ·  轨迹 {trailN} 点{windowHint}  ·  " +
                 $"轴0={F(pose.X, 0)} 轴1={F(pose.Y, 1)} 轴2={F(pose.Z, 2)} 轴{rot}(R)={F(pose.RDeg, rot)}{connHint}";
         }
         else
         {
             var prefix = _collectionEnded ? "最后更新" : "采集中";
             StatusLabel.Text =
-                $"{prefix} {DateTime.Now:HH:mm:ss.fff}  ·  轨迹 {trailN} 点（等待 Native 采样…）{connHint}";
+                $"{prefix}  ·  轨迹 {trailN} 点（等待 Native 采样…）{connHint}";
         }
     }
 
-    private void OnHide(object? sender, EventArgs e) => StudioWindows.ClosePage(this);
 }

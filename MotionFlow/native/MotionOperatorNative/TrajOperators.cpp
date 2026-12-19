@@ -761,6 +761,68 @@ bool TrajOutwardNormalAxis(const FlowNode& node, MotionBoard& board, std::string
     return EmitSuccess(board, pts, "Traj.OutwardNormalAxis");
 }
 
+
+bool TrajPlanarCurve(const FlowNode& node, MotionBoard& board, std::string& err)
+{
+    const auto plane = Param(node, "plane", "XY");
+    int ax, ay;
+    GetPlaneAxes(plane, ax, ay);
+    int axes, segments, count = 1;
+    double width, height;
+    auto read = [&](const char* name, const char* fallback, auto& value) {
+        std::istringstream input(Param(node, name, fallback));
+        input.imbue(std::locale::classic());
+        return (input >> value) && (input >> std::ws).eof();
+    };
+    const bool wave = node.type == "Traj.SineWave";
+    const bool rose = node.type == "Traj.Rose";
+    if ((plane != "XY" && plane != "YZ" && plane != "ZX" && plane != "XZ") ||
+        !read("axisCount", "4", axes) || axes < 2 || axes > 32 || ax >= axes || ay >= axes ||
+        !read("width", "40", width) || !read("height", "24", height) ||
+        !std::isfinite(width) || !std::isfinite(height) || width <= 0 || height <= 0 ||
+        (wave && !read("cycles", "3", count)) || (rose && !read("order", "5", count)) ||
+        count < 1 || count > 100 || !read("segments", "360", segments) ||
+        segments < 12 * count || segments > 10000) {
+        err = "Invalid plane, axes (2..32), dimensions (>0), frequency (1..100) or segments (12 per cycle/order minimum, 10000 maximum)";
+        return false;
+    }
+    std::vector<double> center;
+    if (!ParsePointJson(Param(node, "centerJson", "[0,0,0,0]"), center, err))
+        return false;
+    center.resize(axes, 0.0);
+    std::vector<std::vector<double>> out;
+    out.reserve(segments + 1);
+    // Odd-order roses close after pi. Avoid traversing the same petals twice.
+    const double period = rose && count % 2 ? kPi : 2 * kPi;
+    for (int i = 0; i <= segments; ++i) {
+        const double u = static_cast<double>(i) / segments;
+        const double t = period * u;
+        double x = std::cos(t), y = std::sin(t);
+        if (wave) {
+            x = 2 * u - 1;
+            y = i == segments ? 0 : std::sin(count * t);
+        } else if (rose) {
+            const double r = std::cos(count * t);
+            x *= r;
+            y *= r;
+        } else if (node.type == "Traj.FigureEight") {
+            x = std::sin(t);
+            y = std::sin(2 * t);
+        }
+        auto point = center;
+        point[ax] += width * 0.5 * x;
+        point[ay] += height * 0.5 * y;
+        if (!std::isfinite(point[ax]) || !std::isfinite(point[ay])) {
+            err = "Curve coordinate overflow";
+            return false;
+        }
+        out.push_back(std::move(point));
+    }
+    if (!wave)
+        out.back() = out.front();
+    return EmitSuccess(board, std::move(out), node.type.c_str());
+}
+
 bool TrajZigzag(const FlowNode& node, MotionBoard& board, std::string& err)
 {
     const int axisCount = ParseInt(Param(node, "axisCount"), 4);
@@ -1155,6 +1217,8 @@ bool ExecuteTrajOperator(const std::string& type, const FlowNode& node, MotionBo
         return TrajOutwardNormalAxis(node, board, err);
     if (type == "Traj.TcpSpeed4Axis")
         return TrajTcpSpeed4Axis(node, board, err);
+    if (type == "Traj.Ellipse" || type == "Traj.SineWave" || type == "Traj.FigureEight" || type == "Traj.Rose")
+        return TrajPlanarCurve(node, board, err);
     if (type == "Traj.Zigzag")
         return TrajZigzag(node, board, err);
     if (type == "Traj.PathMetrics")

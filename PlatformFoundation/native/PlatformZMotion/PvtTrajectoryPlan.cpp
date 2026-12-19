@@ -1,4 +1,5 @@
 #include "PvtTrajectoryPlan.h"
+#include "SmoothPvt.h"
 #include "TcpOffsetKinematics.h"
 
 #include <algorithm>
@@ -387,6 +388,7 @@ bool BuildPvtAbsSegments(const std::vector<double>& startPos,
         err = "no points for PVT";
         return false;
     }
+    if (opt.smooth) return smooth_pvt::build(startPos,points,opt,outSegments,err,statsOut);
     const int axisCount = opt.axisCount;
     const int speedAxes = opt.speedAxisCount > 0 ? std::min(opt.speedAxisCount, axisCount) : axisCount;
     const double tickMs = opt.tickMs > 1e-6 ? opt.tickMs : 1.;

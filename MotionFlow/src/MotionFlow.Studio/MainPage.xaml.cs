@@ -10,6 +10,51 @@ namespace MotionFlow.Studio;
 
 public partial class MainPage : ContentPage
 {
+    private Pages.ReadAxesLivePage? _trail;
+
+    private void OnToggleTrail(object? sender, EventArgs e)
+    {
+        if (_trail is null) { AppendLog("请运行含 Motion.ReadAxes 的流程"); return; }
+        TrailHost.IsVisible = !TrailHost.IsVisible;
+    }
+
+    private async Task StartSimulatorPreviewAsync(bool checkPath)
+    {
+        try
+        {
+            if (checkPath)
+            {
+                IsEnabled = false;
+                try
+                {
+                    var batch = await SimulatorPathCheck.RunBatchAsync(async flow =>
+                    {
+                        _ctx.Document = flow;
+                        GraphView.Bind(_ctx, () => _catalogSelection);
+                        NativeFlowRunResult? completed = null;
+                        IsEnabled = true;
+                        try { await RunFlowInBackgroundAsync(result => completed = result); }
+                        finally { IsEnabled = false; }
+                        return completed ?? throw new InvalidOperationException("流程未完成，请查看 Studio 日志");
+                    }, message => { StatusLabel.Text = message; AppendLog(message); });
+                    StatusLabel.Text = batch.ToString();
+                    AppendLog(batch.ToString());
+                }
+                finally { IsEnabled = true; }
+                return;
+            }
+            _ctx.Document = SimulatorTcpFlow.Create();
+            GraphView.Bind(_ctx, () => _catalogSelection);
+            StatusLabel.Text = _ctx.Document.Name;
+            await RunFlowInBackgroundAsync();
+        }
+        catch (Exception ex)
+        {
+            AppendLog("仿真采集失败：" + ex.Message);
+            if (checkPath) SimulatorPathCheck.FailureReport(ex.Message);
+        }
+    }
+
     private readonly FlowEditorContext _ctx = new();
     private OperatorDef? _catalogSelection;
     private string? _currentFlowPath;
@@ -67,11 +112,17 @@ public partial class MainPage : ContentPage
         var savedFolder = FlowFolderStore.LoadFolder();
         if (savedFolder is not null)
             SetFlowFolder(savedFolder);
-        _ = InitializeStartupFlowAsync();
+        if (Environment.GetCommandLineArgs().Contains("--tcp-integration"))
+            _ = StartSimulatorPreviewAsync(true);
+        else if (Environment.GetCommandLineArgs().Contains("--tcp-simulator"))
+            _ = StartSimulatorPreviewAsync(false);
+        else
+            _ = InitializeStartupFlowAsync();
     }
 
     protected override void OnDisappearing()
     {
+        _trail?.MarkCollectionEnded();
         PlatformConfigService.ConfigChanged -= OnPlatformConfigChanged;
         base.OnDisappearing();
     }
@@ -524,7 +575,7 @@ public partial class MainPage : ContentPage
             _ = SetFlowRunChromeAsync(running);
     }
 
-    private async Task RunFlowInBackgroundAsync()
+    private async Task RunFlowInBackgroundAsync(Action<NativeFlowRunResult>? completed = null)
     {
         if (_flowRunSession?.IsRunning == true)
         {
@@ -542,6 +593,10 @@ public partial class MainPage : ContentPage
         OperationLog.Record("Flow", "RunFlowStart", flowLabel, correlationId: _flowCorrelationId);
         AppendLog("—— 运行 Native 引擎 ——");
         StudioDiagnostics.LogFlowNativeStart(json.Length, _ctx.Document.Nodes.Count);
+        _trail?.MarkCollectionEnded();
+        _trail = null;
+        TrailHost.Content = null;
+        TrailHost.IsVisible = false;
         _ctx.LiveAxisTelemetry.ClearAll();
         NativeReadAxesHistory.ClearAll();
 
@@ -586,6 +641,7 @@ public partial class MainPage : ContentPage
                 }
             }).ConfigureAwait(true);
             await MainThread.InvokeOnMainThreadAsync(() => GraphView.RefreshCanvas()).ConfigureAwait(true);
+            completed?.Invoke(result);
             if (result.StoppedByUser)
             {
                 AppendLog($"已中断: {result.ExecutedNodes}/{result.TotalNodes} 节点");
@@ -620,6 +676,7 @@ public partial class MainPage : ContentPage
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
                 ApplyFlowRunChrome(running: false);
+                _trail?.MarkCollectionEnded();
                 StudioWindows.NotifyAllReadAxesLiveCompleted();
             }).ConfigureAwait(true);
         }
@@ -634,8 +691,17 @@ public partial class MainPage : ContentPage
 
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            if (step.IsStart)
+            if (step.IsStart && _trail is null)
+            {
+                _trail = new Pages.ReadAxesLivePage(_ctx, step.Id);
+                TrailHost.Content = _trail;
+                TrailHost.IsVisible = true;
+                _trail.BeginCollection();
+            }
+            else if (step.IsStart)
                 StudioWindows.OpenReadAxesLive(_ctx, step.Id);
+            else if (step.IsComplete && _trail?.NodeId == step.Id)
+                _trail.MarkCollectionEnded();
             else if (step.IsComplete)
                 StudioWindows.NotifyReadAxesLiveCompleted(step.Id);
         });

@@ -36,7 +36,7 @@ build-all.bat release dev
 | 产物 | 路径 |
 |------|------|
 | 运行目录 | `dist\app\` |
-| 安装包 | `dist\setup\ZMotion-Setup-<tag>.exe`（如 `ZMotion-Setup-v0.3.0.exe`） |
+| 安装包 | `dist\setup\ZMotion-Setup-<tag>.exe`（如 `ZMotion-Setup-v0.4.0.exe`） |
 | 安装位置 | `{ProgramFiles}\ZMotion` |
 
 版本：仓库根 `VERSION`（SemVer）；发布标签 `v` + VERSION；安装包文件名带该标签。

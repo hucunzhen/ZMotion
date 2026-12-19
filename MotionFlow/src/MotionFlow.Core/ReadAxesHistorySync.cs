@@ -14,7 +14,10 @@ public static class ReadAxesHistorySync
         int Version,
         int SamplePeriodMs,
         IReadOnlyList<PosePoint> NewPoses,
-        string LatestAxesJson);
+        string LatestAxesJson)
+    {
+        public double[]?[] Mspeed { get; init; } = [];
+    }
 
     public static bool TryParse(string? json, out Result result)
     {
@@ -66,7 +69,10 @@ public static class ReadAxesHistorySync
             if (root.TryGetProperty("latestAxes", out var latestEl))
                 latest = latestEl.GetRawText();
 
-            result = new Result(total, trailWindow, ackTotal, version, samplePeriodMs, poses, latest);
+            result = new Result(total, trailWindow, ackTotal, version, samplePeriodMs, poses, latest) {
+                Mspeed = root.TryGetProperty("mspeed", out var speeds)
+                    ? speeds.Deserialize<double[]?[]>() ?? [] : []
+            };
             return true;
         }
         catch (JsonException)

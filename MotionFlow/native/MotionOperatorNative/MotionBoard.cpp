@@ -188,6 +188,16 @@ int MotionBoard::Disconnect()
         lastMessage_ = "not connected";
         return 1;
     }
+    // A direct MPOS connection can still dispatch via the monitor backend.
+    // Release only the lease acquired for this board, leaving shared telemetry attached.
+    if (!useMonitor_ && dispatchLease_ != 0 && dispatchLease_ == PMON_Client_GetLeaseToken()) {
+        std::string err;
+        if (int rc = MonitorLink::ReleaseExclusive(err)) {
+            lastMessage_ = err;
+            return rc;
+        }
+    }
+    dispatchLease_ = 0;
     if (useMonitor_) {
         MonitorLink::Detach();
         useMonitor_ = false;
@@ -707,6 +717,14 @@ PvtDispatchConfig MakeBoardPvtConfig(int axisCount, double speed, int speedAxisC
 {
     PvtDispatchConfig cfg;
     cfg.plan.axisCount = axisCount;
+    cfg.plan.smooth = waitComplete;
+    for(int a=0;a<axisCount;++a) {
+        float acc=0, dec=0;
+        MotionAppConfig::Instance().AxisAccelDecel(a,acc,dec);
+        cfg.plan.limits.axisSpeed.push_back(PvtAxisSpeedCeiling(speed));
+        cfg.plan.limits.axisAccel.push_back(acc);
+        cfg.plan.limits.axisDecel.push_back(dec);
+    }
     cfg.plan.cmdSpeed = speed > 0. ? speed : 100.;
     cfg.plan.speedAxisCount = speedAxisCount;
     cfg.plan.tickMs = pvtTickMs > 1e-4 ? pvtTickMs : 1.;
@@ -952,10 +970,13 @@ int MotionBoard::DispatchPath(int axisCount, double speed,
                 return 11;
             }
         }
+        const auto previousLease = PMON_Client_GetLeaseToken();
         if (int lrc = MonitorLink::EnsureExclusiveForMotion(monErr)) {
             lastMessage_ = monErr;
             return lrc;
         }
+        if (!useMonitor_ && previousLease != PMON_Client_GetLeaseToken())
+            dispatchLease_ = PMON_Client_GetLeaseToken();
         // 写锁降成读锁：下发仍占着锁，其它写进不来，ReadAxes 可以共享读。
         BoardSharedSection shared(lock);
         const int mrc = MonitorLink::DispatchPath(axisCount, speed, points, interpMode, speedAxisCount,
@@ -1283,10 +1304,13 @@ int MotionBoard::DispatchPathBuffer(int bufferId, int axisCount, double speed,
                 return 11;
             }
         }
+        const auto previousLease = PMON_Client_GetLeaseToken();
         if (int lrc = MonitorLink::EnsureExclusiveForMotion(monErr)) {
             lastMessage_ = monErr;
             return lrc;
         }
+        if (!useMonitor_ && previousLease != PMON_Client_GetLeaseToken())
+            dispatchLease_ = PMON_Client_GetLeaseToken();
         // 写锁降成读锁：下发仍占着锁，其它写进不来，ReadAxes 可以共享读。
         BoardSharedSection shared(lock);
         const int mrc = MonitorLink::DispatchPathBuffer(bufferId, axisCount, speed, points, append, interpMode,
@@ -1365,6 +1389,7 @@ int MotionBoard::DispatchPathBuffer(int bufferId, int axisCount, double speed,
                 NativeAppLogInfo("DispatchBuffer", "interpMode=pvt ignores rotSeparateSp");
             PvtDispatchConfig cfg = MakeBoardPvtConfig(axisCount, speed, speedAxisCount, pvtTickMs, tcpPathLengthKin,
                 waitComplete, static_cast<int>(logMode), "DispatchBuffer");
+            if (append) cfg.plan.smooth = false;
             LogDispatchBegin("DispatchBuffer", "DispatchPathBuffer(pvt)", logMode, axisCount, speed, mode,
                 pathPoints.size(), bufferId, tcpPathLengthKin != nullptr);
             lock.unlock();
@@ -1950,7 +1975,7 @@ bool ReadAxesUseMpos(const std::string& positionSource)
 } // namespace
 
 int MotionBoard::ReadAxesMonitorPoll(int axisCount, bool includeVelocity, const std::string& positionSource,
-    std::string& axisDataJson, double* outPositions)
+    std::string& axisDataJson, double* outPositions, double* velocities, unsigned* sequence)
 {
     if (axisCount <= 0 || axisCount > 32) {
         axisDataJson.clear();
@@ -2026,6 +2051,9 @@ int MotionBoard::ReadAxesMonitorPoll(int axisCount, bool includeVelocity, const 
             axisDataJson.clear();
             return 14;
         }
+        if (sequence) *sequence = snap.sequence;
+        if (velocities && (!snap.connected || snap.axisCount < static_cast<unsigned>(axisCount)))
+            return 14;
         localPos.resize(static_cast<size_t>(axisCount));
         localMpos.resize(static_cast<size_t>(axisCount));
         localDpos.resize(static_cast<size_t>(axisCount));
@@ -2088,6 +2116,8 @@ int MotionBoard::ReadAxesMonitorPoll(int axisCount, bool includeVelocity, const 
         for (int a = 0; a < axisCount; ++a)
             outPositions[a] = localPos[static_cast<size_t>(a)];
     }
+    if (velocities && includeVelocity)
+        std::copy(localVel.begin(), localVel.end(), velocities);
     constexpr int kAxisJsonPrecision = 6;
     std::ostringstream json;
     json.imbue(std::locale::classic());
@@ -2122,11 +2152,11 @@ int MotionBoard::ReadAxesMonitorPoll(int axisCount, bool includeVelocity, const 
 }
 
 int MotionBoard::ReadAxes(int axisCount, bool includeVelocity, std::string& axisDataJson,
-    const std::string& positionSource)
+    const std::string& positionSource, double* velocities)
 {
     std::vector<double> scratch(static_cast<size_t>(axisCount > 0 ? axisCount : 0));
     const int rc = ReadAxesMonitorPoll(axisCount, includeVelocity, positionSource, axisDataJson,
-        axisCount > 0 ? scratch.data() : nullptr);
+        axisCount > 0 ? scratch.data() : nullptr, velocities);
     if (rc != 0)
         return rc;
     const bool useMpos = ReadAxesUseMpos(positionSource);

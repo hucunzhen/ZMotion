@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MotionFlow · 轨迹检查</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f6;color:#142d40;font:15px "Microsoft YaHei",sans-serif}
+main{max-width:1120px;margin:auto;padding:22px}header,nav,footer{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:24px;margin:0 auto 0 0}small,code{color:#536b80;font:13px Consolas,monospace}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:16px}
+article,nav{background:white;border:1px solid #dce5ed;border-radius:14px;padding:16px}
+nav{margin:18px 0;position:sticky;top:4px;z-index:1}button{border:0;border-radius:8px;background:#125875;color:white;padding:9px 18px;cursor:pointer}
+input{flex:1;accent-color:#137e83}svg{width:100%;display:block;margin:8px 0}footer{justify-content:space-between;font:14px Consolas,monospace}
+b{font-size:18px;margin-right:12px}output{font-variant-numeric:tabular-nums}label{cursor:pointer}
+</style>
+<main><header><h1>轨迹检查</h1><small>MOTIONFLOW / NATIVE · XY</small>默认参数 · 等比例投影</header>
+<nav><button id="play">播放</button><input aria-label="采样位置" id="pos" type="range" min="0" max="360" value="360"><output></output><label><input id="dots" type="checkbox"> 采样点</label></nav>
+<section></section><p>绿色圆环为起点，橙色圆点为当前点。每格 5 个坐标单位，播放按采样顺序进行，不代表设备速度。</p></main>
+<script>
+const data=/*DATA*/;
+const pos=document.querySelector('#pos'),play=document.querySelector('#play'),dots=document.querySelector('#dots');
+const xy=p=>p[0]+','+(-p[1]);
+for(const [i,c] of data.entries()){
+ const a=document.createElement('article'),p=c.points;
+ a.innerHTML=`<b>${c.name}</b><code>${c.type}</code>
+ <svg viewBox="-24 -15 48 30"><defs><pattern id="g${i}" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5V0H5" stroke="#dce6ed" fill="none" stroke-width=".15"/></pattern></defs>
+ <rect x="-24" y="-15" width="48" height="30" fill="url(#g${i})"/><path d="M-24 0H24M0 -15V15" stroke="#a7bac8" stroke-width=".1"/>
+ <polyline points="${p.map(xy).join(' ')}" fill="none" stroke="#c4d6de" stroke-width=".24"/>
+ <polyline class="line" fill="none" stroke="#087e83" stroke-width=".27" stroke-linejoin="round"/>
+ <g fill="#165170">${p.map(v=>'<circle r=".12" cx="'+v[0]+'" cy="'+(-v[1])+'"/>').join('')}</g>
+ <circle cx="${p[0][0]}" cy="${-p[0][1]}" r=".65" fill="none" stroke="#11845e" stroke-width=".18"/>
+ <circle class="marker" r=".43" fill="#ef7026"/></svg><footer><span></span>${p.length} 点 · ${xy(p[0])===xy(p.at(-1))?'闭合':'开放'}</footer>`;
+ document.querySelector('section').append(a);c.card=a;
+}
+function draw(){
+ const n=+pos.value;document.querySelector('output').textContent=n+' / 360';
+ for(const {card:a,points:p} of data){
+ a.querySelector('.line').setAttribute('points',p.slice(0,n+1).map(xy).join(' '));
+ a.querySelector('.marker').setAttribute('transform','translate('+xy(p[n])+')');
+ a.querySelector('g').style.display=dots.checked?'':'none';
+ a.querySelector('span').textContent='X '+p[n][0].toFixed(3)+'   Y '+p[n][1].toFixed(3);
+ }}
+let timer;
+function pause(){clearInterval(timer);timer=null;play.textContent='播放'}
+play.onclick=()=>{if(timer)return pause();if(+pos.value===360)pos.value=0;play.textContent='暂停';
+ timer=setInterval(()=>{pos.stepUp();draw();if(+pos.value===360)pause()},20)};
+pos.oninput=()=>{pause();draw()};dots.onchange=draw;draw();
+</script></html>

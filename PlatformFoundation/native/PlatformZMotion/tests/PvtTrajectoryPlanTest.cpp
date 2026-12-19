@@ -1,4 +1,6 @@
 #include "../PvtTrajectoryPlan.h"
+#include "../SCurveProfile.h"
+#include "../PvtSegmentValidator.h"
 #include "../TcpOffsetKinematics.h"
 
 #include <algorithm>
@@ -480,8 +482,87 @@ void TestApproachFollowsTcpChord()
 
 } // namespace
 
+static void TestSCurve()
+{
+    for (double length : {0.00001, 0.1, 25., 200.}) {
+        smooth_pvt::Profile curve(length,0,0,5,100,80,2000);
+        auto last=curve.at(curve.duration);
+        ExpectNear(last.s,length,1e-8,"arc length");
+        ExpectNear(last.v,0,1e-8,"end velocity");
+        ExpectNear(last.a,0,1e-8,"end acceleration");
+        ExpectNear(curve.at(0).v,0,1e-8,"start velocity");
+        for(int i=0;i<=1000;++i) {
+            auto x=curve.at(curve.duration*i/1000.);
+            ExpectTrue(x.v>=-1e-8 && x.v<=5.000001 && x.a<=100.00001 && x.a>=-80.00001,"S limits");
+        }
+    }
+}
+
 int main()
 {
+    TestSCurve();
+    {
+        PvtPlanOptions o; o.smooth=true; o.cmdSpeed=5;
+        std::vector<PvtAbsSegment> bad={{100,{0.5f,0,0,0},{5,0,0,0}}};
+        ExpectTrue(smooth_pvt::stretchRequired({0,0,0,0},bad,o,{})>1.32,"detect hidden cubic overspeed");
+        for(char about : {'X','Y','Z'}) {
+            o.tcp.useTcpPathLength=true; o.tcp.rotAbout=about;
+            o.tcp.offsetX=10; o.tcp.offsetY=4; o.tcp.offsetZ=3;
+            auto kin=KinFromOpt(o);
+            std::vector<double> start,end;
+            kin.InverseLinear({0,0,0,0},0,0,0,0,start);
+            kin.InverseLinear({0,0,0,0},10,0,0,90,end);
+            std::vector<PvtAbsSegment> v; std::string e;
+            bool ok=BuildPvtAbsSegments(start,{end},o,v,e);
+            ExpectTrue(ok,"rotating TCP path");
+            if(!ok) {std::fprintf(stderr,"%s\n",e.c_str()); continue;}
+            ExpectTrue(smooth_pvt::stretchRequired(start,v,o,kin)<=1.000001,"TCP peaks");
+            for(const auto& seg:v) {
+                std::vector<double> q(seg.absPos.begin(),seg.absPos.end());
+                double x,y,z; kin.ForwardTcp(q,x,y,z);
+                ExpectTrue(std::hypot(y,z)<0.0001,"rotating TCP remains on chord");
+                double w[3]={seg.axisSpeed[0],seg.axisSpeed[1],seg.axisSpeed[2]};
+                smooth_pvt::addRotation(kin,q[3],seg.axisSpeed[3],w);
+                ExpectTrue(std::hypot(w[1],w[2])<0.0001,"inverse TCP velocity");
+            }
+            ExpectNear(v.back().axisSpeed[3],0,1e-7,"final rotary speed");
+        }
+    }
+    {
+        PvtPlanOptions o; o.smooth=true; o.cmdSpeed=5;
+        o.limits.axisSpeed={2,5,5,90};
+        std::vector<PvtAbsSegment> v; std::string e;
+        bool ok=BuildPvtAbsSegments({0,0,0,0},{{4,0,0,0},{0,0,0,0}},o,v,e);
+        ExpectTrue(ok,"reversal");
+        bool stop=false;
+        for(const auto& a:v) {
+            ExpectTrue(std::abs(a.axisSpeed[0])<=2.0001,"joint speed limited");
+            if(a.absPos[0]==4 && a.axisSpeed[0]==0) stop=true;
+        }
+        ExpectTrue(stop,"sharp reversal stops");
+        o.limits.axisSpeed.clear();
+        o.limits.normalAccel=1;
+        std::vector<std::vector<double>> circle;
+        for(int i=1;i<=72;++i) circle.push_back({std::cos(i*kPi/36),std::sin(i*kPi/36),0,0});
+        ok=BuildPvtAbsSegments({1,0,0,0},circle,o,v,e);
+        ExpectTrue(ok && SumTicksMs(v,1)>6200,"unit radius normal acceleration cap");
+        o.limits.axisAccel={0};
+        ExpectTrue(!BuildPvtAbsSegments({1,0,0,0},circle,o,v,e) && v.empty(),"invalid axis limits");
+    }
+    {
+        PvtPlanOptions o; o.smooth=true; o.cmdSpeed=5;
+        std::string e; std::vector<PvtAbsSegment> v;
+        for(int count : {1,72,720,7200}) {
+            bool ok=BuildPvtAbsSegments({0,0,0,0},JointLinePoints(count,25./count),o,v,e);
+            ExpectTrue(ok,"S line");
+            if (!ok) continue;
+            ExpectTrue(std::abs(SumTicksMs(v,1)-5100)<=1,"density independent duration");
+            ExpectNear(v.back().axisSpeed[0],0,1e-8,"stop");
+            ExpectNear(v.back().absPos[0],25,1e-6,"end");
+            ExpectTrue(v.front().axisSpeed[0]<1,"ramp from rest");
+            for(auto& seg:v) ExpectTrue(seg.ticks>0 && seg.axisSpeed[0]<=5.00001,"positive ticks and bounded velocity");
+        }
+    }
     TestCommandedVsActualTcpSpeed();
     TestArcPivotMislabeledTcpInputCripplesSpeed();
     TestDenseJointPathCoalesces();

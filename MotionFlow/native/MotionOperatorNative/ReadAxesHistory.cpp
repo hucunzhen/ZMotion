@@ -1,9 +1,11 @@
 #include "ReadAxesHistory.h"
 
 #include "NativeAppLog.h"
+#include "MotionAppConfig.h"
 
 #include <cstdlib>
 #include <cmath>
+
 #include <iomanip>
 #include <locale>
 #include <map>
@@ -19,9 +21,12 @@ struct Pose4 {
     double y = 0;
     double z = 0;
     double r = 0;
+    double vx{}, vy{}, vz{}, vr{};
+    bool hasMspeed = false;
 };
 
 struct NodeHistory {
+    int rotAxis = MotionAppConfig::Instance().ToolRotAxis();
     std::vector<Pose4> trail;
     std::string latestAxesJson = "[]";
     int samplePeriodMs = 0;
@@ -120,7 +125,7 @@ void ReadAxesHistory_AppendAxisJson(const std::string& nodeId, const std::string
 }
 
 void ReadAxesHistory_AppendSample(const std::string& nodeId, int axisCount, const double* positions,
-    const std::string& axisDataJson)
+    const std::string& axisDataJson, const double* velocities)
 {
     if (nodeId.empty() || axisCount <= 0 || !positions)
         return;
@@ -133,8 +138,15 @@ void ReadAxesHistory_AppendSample(const std::string& nodeId, int axisCount, cons
         p.y = positions[1];
     if (axisCount > 2)
         p.z = positions[2];
-    if (axisCount > 3)
-        p.r = positions[3];
+    if (h.rotAxis >= 0 && h.rotAxis < axisCount)
+        p.r = positions[h.rotAxis];
+    if (velocities && h.rotAxis >= 3 && h.rotAxis < axisCount) {
+        p.vx = velocities[0];
+        p.vy = velocities[1];
+        p.vz = velocities[2];
+        p.vr = velocities[h.rotAxis];
+        p.hasMspeed = std::isfinite(p.vx) && std::isfinite(p.vy) && std::isfinite(p.vz) && std::isfinite(p.vr);
+    }
     h.trail.push_back(p);
     ++h.appendedTotal;
     TrimTrailIfNeeded(h);
@@ -178,6 +190,16 @@ std::string ReadAxesHistory_BuildSyncJson(const std::string& nodeId, std::size_t
         first = false;
         const auto& p = h.trail[i];
         os << "[" << p.x << "," << p.y << "," << p.z << "," << p.r << "]";
+    }
+    os << "],\"mspeed\":[";
+    for (std::size_t i = startIdx; i < h.trail.size(); ++i) {
+        if (i != startIdx)
+            os << ",";
+        const auto& p = h.trail[i];
+        if (p.hasMspeed)
+            os << "[" << p.vx << "," << p.vy << "," << p.vz << "," << p.vr << "]";
+        else
+            os << "null";
     }
     os << "],\"latestAxes\":";
     os << (h.latestAxesJson.empty() ? "[]" : h.latestAxesJson);

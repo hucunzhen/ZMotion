@@ -355,6 +355,10 @@ MonitorDispatchResult RunPathSync(ZmcHandle handle, int serviceAxisCount, float 
         if (hdr.rotSeparateSp != 0)
             PlatformLog::AppInfo("Monitor", "interpMode=pvt ignores rotSeparateSp");
         PvtDispatchConfig cfg = MakePvtDispatchConfig(hdr, tcpKin, axisCount, true, "DispatchPath");
+        cfg.plan.smooth = true;
+        cfg.plan.limits.axisSpeed.assign(axisCount,applySpeed);
+        if(axisAccelPerAxis) cfg.plan.limits.axisAccel.assign(axisAccelPerAxis,axisAccelPerAxis+axisCount);
+        if(axisDecelPerAxis) cfg.plan.limits.axisDecel.assign(axisDecelPerAxis,axisDecelPerAxis+axisCount);
         auto cancel = [] { return MonitorDispatch_IsCancelRequested(); };
         const int qrc = DispatchPvtAbsPath(z, handle, axisCount, curPos, points, cfg, cancel, err);
         if (qrc != 0)
@@ -532,6 +536,10 @@ MonitorDispatchResult RunPathBuffer(ZmcHandle handle, int serviceAxisCount, floa
             PlatformLog::AppInfo("Monitor", "interpMode=pvt ignores rotSeparateSp");
         PvtDispatchConfig cfg =
             MakePvtDispatchConfig(hdr, tcpKin, axisCount, hdr.waitComplete != 0, "DispatchBuffer");
+        cfg.plan.smooth = !append && hdr.waitComplete != 0;
+        cfg.plan.limits.axisSpeed.assign(axisCount,applySpeed);
+        if(axisAccelPerAxis) cfg.plan.limits.axisAccel.assign(axisAccelPerAxis,axisAccelPerAxis+axisCount);
+        if(axisDecelPerAxis) cfg.plan.limits.axisDecel.assign(axisDecelPerAxis,axisDecelPerAxis+axisCount);
         auto cancel = [] { return MonitorDispatch_IsCancelRequested(); };
         const int qrc = DispatchPvtAbsPath(z, handle, axisCount, plannedPos, points, cfg, cancel, err);
         if (qrc != 0)

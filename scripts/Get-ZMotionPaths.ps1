@@ -30,7 +30,7 @@ function Get-ZMotionVersion {
     return $v
 }
 
-# Git 发布标签：v + VERSION（如 v0.3.0）；安装包文件名使用此字符串
+# Git 发布标签：v + VERSION（如 v0.4.0）；安装包文件名使用此字符串
 function Get-ZMotionTag {
     return ("v" + (Get-ZMotionVersion))
 }

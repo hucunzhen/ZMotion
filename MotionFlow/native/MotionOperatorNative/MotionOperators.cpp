@@ -272,6 +272,7 @@ void StartReadAxesStreamingMonitor(const FlowNode& node, MotionBoard& board, std
         const int maxMonitorMs = ParseInt(Param(node, "maxMonitorMs"), 600000);
         const int stopInBit = ParseInt(Param(node, "stopInBit"), -1);
         const int stopInExpected = ParseBool(Param(node, "stopInExpected"), true) ? 1 : 0;
+        unsigned previousSequence = 0;
         int samples = 0;
         int consecutiveErrors = 0;
         bool stoppedByDi = false;
@@ -282,8 +283,10 @@ void StartReadAxesStreamingMonitor(const FlowNode& node, MotionBoard& board, std
             nextTick += period;
             std::string axisJson;
             std::vector<double> pos(static_cast<size_t>(axisCount), 0.0);
-            const int rc =
-                board.ReadAxesMonitorPoll(axisCount, includeVelocity, positionSource, axisJson, pos.data());
+            double velocity[32]{};
+            unsigned sequence = 0;
+            const int rc = board.ReadAxesMonitorPoll(axisCount, includeVelocity, positionSource, axisJson,
+                pos.data(), includeVelocity ? velocity : nullptr, &sequence);
             if (rc != 0) {
                 // 流程刚开始时 Connect 尚未执行，不得因未连接永久退出（FlowEngine 会提前启动采集）。
                 const bool retry = rc == 1 || rc == 14;
@@ -297,8 +300,12 @@ void StartReadAxesStreamingMonitor(const FlowNode& node, MotionBoard& board, std
                 break;
             }
             consecutiveErrors = 0;
-            ReadAxesHistory_AppendSample(nodeId, axisCount, pos.data(), axisJson);
-            ++samples;
+            // Repeated reads of one monitor snapshot are not new speed observations.
+            if (!includeVelocity || sequence == 0 || sequence != previousSequence) {
+                ReadAxesHistory_AppendSample(nodeId, axisCount, pos.data(), axisJson, includeVelocity ? velocity : nullptr);
+                previousSequence = sequence;
+                ++samples;
+            }
             if (stopInBit >= 0) {
                 int di = 0;
                 const int diRc = board.ReadDigitalInBit(stopInBit, di);
@@ -440,7 +447,8 @@ int ExecuteMotionOperator(const std::string& type, const FlowNode& node, MotionB
         int refreshMs = ParseInt(Param(node, "refreshMs"), 0);
         if (refreshMs <= 0) {
             std::string axisJson;
-            int rc = board.ReadAxes(axisCount, includeVelocity, axisJson, positionSource);
+            double velocity[32]{};
+            int rc = board.ReadAxes(axisCount, includeVelocity, axisJson, positionSource, includeVelocity ? velocity : nullptr);
             if (rc != 0)
                 return Fail(board, err, board.LastMessage(), rc);
             int maxTrailOneParam = ParseInt(Param(node, "maxTrailPoses"), 20000);
@@ -450,7 +458,7 @@ int ExecuteMotionOperator(const std::string& type, const FlowNode& node, MotionB
             ReadAxesHistory_Reset(node.id, maxTrailOne);
             std::vector<double> pos(static_cast<size_t>(axisCount), 0.0);
             board.CopyAxisPositions(axisCount, pos.data());
-            ReadAxesHistory_AppendSample(node.id, axisCount, pos.data(), axisJson);
+            ReadAxesHistory_AppendSample(node.id, axisCount, pos.data(), axisJson, includeVelocity ? velocity : nullptr);
             return 0;
         }
         err = "ReadAxes streaming is started by FlowEngine";

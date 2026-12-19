@@ -14,6 +14,13 @@ struct PvtTcpKinematics {
     bool useTcpPathLength = false;
 };
 
+struct PvtLimits {
+    double accel=100., decel=100., jerk=2000.;
+    double normalAccel=100.;
+    // Positive per-axis limits, expressed in the corresponding joint units.
+    std::vector<double> axisSpeed, axisAccel, axisDecel;
+};
+
 struct PvtPlanOptions {
     double cmdSpeed = 100.;
     int speedAxisCount = 0;
@@ -21,6 +28,8 @@ struct PvtPlanOptions {
     /** 控制器 1 tick 时长（ms），须与 SERVO_PERIOD 一致（常见 1）；用于 T_act=ticks×tickMs。 */
     double tickMs = 1.;
     PvtTcpKinematics tcp;
+    bool smooth=false;
+    PvtLimits limits;
 };
 
 /** 单段 PVT-Abs：四轴绝对目标、tick、各轴段速（用户单位 mm/s 或 °/s）。 */

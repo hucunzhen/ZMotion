@@ -11,6 +11,7 @@
         <ScrollView Grid.Row="0" Orientation="Horizontal">
             <HorizontalStackLayout Spacing="8" Padding="0,0,0,4">
                 <Label Text="MotionFlow" FontSize="18" FontAttributes="Bold" VerticalOptions="Center" Margin="0,0,12,0"/>
+                <Button Text="TCP 轨迹" Clicked="OnToggleTrail"/>
                 <Button Text="新建" Clicked="OnNewFlow"/>
                 <Button Text="打开" Clicked="OnOpenFlow"/>
                 <Button Text="打开目录" Clicked="OnOpenFlowFolder"/>
@@ -94,7 +95,10 @@
             </Border>
 
             <Border Grid.Column="1" StrokeThickness="0" BackgroundColor="{StaticResource PanelBg}" StrokeShape="RoundRectangle 6" Padding="8">
-                <controls:FlowGraphView x:Name="GraphView"/>
+                <Grid ColumnDefinitions="*,Auto">
+                    <controls:FlowGraphView x:Name="GraphView"/>
+                    <ContentView x:Name="TrailHost" Grid.Column="1" IsVisible="False" WidthRequest="420" Margin="6,0,0,0"/>
+                </Grid>
             </Border>
         </Grid>
 

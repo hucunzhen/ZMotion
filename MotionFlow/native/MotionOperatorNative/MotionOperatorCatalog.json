@@ -644,7 +644,7 @@
         },
         {
           "name": "includeVelocity",
-          "displayName": "包含合速度(mm/s)",
+          "displayName": "采集轴速度 MSPEED",
           "default": "false",
           "enum": [
             "false",
@@ -688,13 +688,6 @@
           "default": "100",
           "enum": null,
           "description": "后台采样间隔；界面推算 TCP 速度时用同一间隔（Native sync 带回 samplePeriodMs）。过小会加重网口读轴负载。"
-        },
-        {
-          "name": "tcpSpeedWindowMs",
-          "displayName": "刀尖速度滑动窗(ms)",
-          "default": "400",
-          "enum": null,
-          "description": "刀尖速度显示：在最近约该时长内刀尖位移÷时间，并带 EMA。与 Dispatch 的 speed 目标无关；密路径看「全程均速」更接近实际。"
         },
         {
           "name": "maxMonitorMs",
@@ -3859,6 +3852,392 @@
         {
           "name": "result",
           "displayName": "结果",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Ellipse",
+      "displayName": "椭圆",
+      "category": "Traj",
+      "description": "闭合椭圆，从第一平面轴正向开始。 采样段数至少为周期数或阶数的 12 倍，最多 10000。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "centerJson",
+          "displayName": "中心 JSON",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "plane",
+          "displayName": "平面",
+          "default": "XY",
+          "enum": [
+            "XY",
+            "YZ",
+            "ZX",
+            "XZ"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "XY",
+              "label": "XY"
+            },
+            {
+              "value": "YZ",
+              "label": "YZ"
+            },
+            {
+              "value": "ZX",
+              "label": "ZX"
+            },
+            {
+              "value": "XZ",
+              "label": "XZ"
+            }
+          ]
+        },
+        {
+          "name": "width",
+          "displayName": "宽度",
+          "default": "40",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "height",
+          "displayName": "高度",
+          "default": "24",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "segments",
+          "displayName": "采样段数",
+          "default": "360",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.SineWave",
+      "displayName": "正弦波",
+      "category": "Traj",
+      "description": "沿第一平面轴递增，高度为峰峰值。 采样段数至少为周期数或阶数的 12 倍，最多 10000。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "centerJson",
+          "displayName": "中心 JSON",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "plane",
+          "displayName": "平面",
+          "default": "XY",
+          "enum": [
+            "XY",
+            "YZ",
+            "ZX",
+            "XZ"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "XY",
+              "label": "XY"
+            },
+            {
+              "value": "YZ",
+              "label": "YZ"
+            },
+            {
+              "value": "ZX",
+              "label": "ZX"
+            },
+            {
+              "value": "XZ",
+              "label": "XZ"
+            }
+          ]
+        },
+        {
+          "name": "width",
+          "displayName": "宽度",
+          "default": "40",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "height",
+          "displayName": "高度",
+          "default": "24",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "cycles",
+          "displayName": "周期数",
+          "default": "3",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "segments",
+          "displayName": "采样段数",
+          "default": "360",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.FigureEight",
+      "displayName": "八字形",
+      "category": "Traj",
+      "description": "双叶闭合曲线，从中心交叉点开始。 采样段数至少为周期数或阶数的 12 倍，最多 10000。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "centerJson",
+          "displayName": "中心 JSON",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "plane",
+          "displayName": "平面",
+          "default": "XY",
+          "enum": [
+            "XY",
+            "YZ",
+            "ZX",
+            "XZ"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "XY",
+              "label": "XY"
+            },
+            {
+              "value": "YZ",
+              "label": "YZ"
+            },
+            {
+              "value": "ZX",
+              "label": "ZX"
+            },
+            {
+              "value": "XZ",
+              "label": "XZ"
+            }
+          ]
+        },
+        {
+          "name": "width",
+          "displayName": "宽度",
+          "default": "40",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "height",
+          "displayName": "高度",
+          "default": "24",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "segments",
+          "displayName": "采样段数",
+          "default": "360",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Rose",
+      "displayName": "玫瑰线",
+      "category": "Traj",
+      "description": "宽高为缩放包络。奇数阶为同数花瓣，偶数阶为双倍花瓣。 采样段数至少为周期数或阶数的 12 倍，最多 10000。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "centerJson",
+          "displayName": "中心 JSON",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "plane",
+          "displayName": "平面",
+          "default": "XY",
+          "enum": [
+            "XY",
+            "YZ",
+            "ZX",
+            "XZ"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "XY",
+              "label": "XY"
+            },
+            {
+              "value": "YZ",
+              "label": "YZ"
+            },
+            {
+              "value": "ZX",
+              "label": "ZX"
+            },
+            {
+              "value": "XZ",
+              "label": "XZ"
+            }
+          ]
+        },
+        {
+          "name": "width",
+          "displayName": "宽度",
+          "default": "40",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "height",
+          "displayName": "高度",
+          "default": "24",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "order",
+          "displayName": "阶数",
+          "default": "5",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "segments",
+          "displayName": "采样段数",
+          "default": "360",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
           "direction": "out",
           "kind": "data"
         }

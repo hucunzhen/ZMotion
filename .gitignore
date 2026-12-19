@@ -47,3 +47,5 @@ Desktop.ini
 # Local scratch / duplicates
 **/samples/*副本*
 **/samples/*copy*
+/TestReports/
+__pycache__/

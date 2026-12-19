@@ -2,13 +2,13 @@
 ; 由 scripts\build-unified-installer.ps1 传入版本与 PublishDir
 
 #ifndef AppVersion
-  #define AppVersion "0.3.0"
+  #define AppVersion "0.4.0"
 #endif
 #ifndef AppTag
-  #define AppTag "v0.3.0"
+  #define AppTag "v0.4.0"
 #endif
 #ifndef VersionFourPart
-  #define VersionFourPart "0.3.0.0"
+  #define VersionFourPart "0.4.0.0"
 #endif
 #ifndef PublishDir
   #define PublishDir "..\dist\app"
@@ -34,7 +34,7 @@ DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 OutputDir={#OutputDir}
-; 文件名带 git 发布标签，例如 ZMotion-Setup-v0.3.0.exe
+; 文件名带 git 发布标签，例如 ZMotion-Setup-v0.4.0.exe
 OutputBaseFilename=ZMotion-Setup-{#AppTag}
 Compression=lzma2
 SolidCompression=yes
