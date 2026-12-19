@@ -1,0 +1,3868 @@
+{
+  "version": 1,
+  "categories": {
+    "Motion": "运动控制",
+    "IO": "数字 IO",
+    "Safety": "安全监控",
+    "Flow": "流程控制",
+    "Traj": "轨迹生成",
+    "Data": "数据处理"
+  },
+  "operators": [
+    {
+      "type": "Motion.Simulator.Start",
+      "displayName": "启动仿真器",
+      "category": "Motion",
+      "description": "启动 D:\\Zmotion\\RTSys 下 zsimu/RTSys，并等待网口可连后再执行「连接控制器」。",
+      "params": [
+        {
+          "name": "rtsysHome",
+          "displayName": "RTSys目录",
+          "default": "",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "mode",
+          "displayName": "启动方式",
+          "default": "zsimu",
+          "enum": [
+            "zsimu",
+            "rtsys"
+          ],
+          "description": "zsimu：启动 RTSys 目录下的 zsimu.exe。\nrtsys：启动 RTSys.exe 主程序。",
+          "choices": [
+            {
+              "value": "zsimu",
+              "label": "zsimu"
+            },
+            {
+              "value": "rtsys",
+              "label": "rtsys"
+            }
+          ]
+        },
+        {
+          "name": "waitReadyMs",
+          "displayName": "等待就绪(ms)",
+          "default": "20000",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "endpoint",
+          "displayName": "探测地址",
+          "default": "127.0.0.1",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.Simulator.Stop",
+      "displayName": "关闭仿真器",
+      "category": "Motion",
+      "description": "结束由「启动仿真器」拉起的进程（默认不结束用户手动打开的仿真器）。",
+      "params": [
+        {
+          "name": "onlyIfStarted",
+          "displayName": "仅停本流程启动",
+          "default": "true",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "true：只结束本流程「启动仿真器」拉起的进程。\nfalse：尝试结束探测到的仿真进程。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.Connect",
+      "displayName": "连接控制器",
+      "category": "Motion",
+      "description": "建立与运动控制卡或仿真器通信。link=monitor 经 PlatformMonitor；simulator 等为本进程网口。units=脉冲当量(SetUnits)，默认1000使MPOS有小数。线性与刀尖：位置 mm、速度 mm/s（旋转轴为度、度/s）。",
+      "params": [
+        {
+          "name": "link",
+          "displayName": "连接方式",
+          "default": "simulator",
+          "enum": [
+            "monitor",
+            "simulator",
+            "rtsys",
+            "ethernet",
+            "local"
+          ],
+          "description": "monitor：经 PlatformMonitor 管道（先运行 PlatformMonitor.exe；本流程不 OpenEth）。\nsimulator / rtsys / ethernet：本进程 zauxdll 网口连 RTSys 或 zsimu（需先启动仿真）。\nlocal：纯内存仿真，不连网口。",
+          "choices": [
+            {
+              "value": "monitor",
+              "label": "monitor（经 Monitor）"
+            },
+            {
+              "value": "simulator",
+              "label": "simulator（仿真器网口）"
+            },
+            {
+              "value": "rtsys",
+              "label": "rtsys（RTSys 网口）"
+            },
+            {
+              "value": "ethernet",
+              "label": "ethernet（网口）"
+            },
+            {
+              "value": "local",
+              "label": "local（内存仿真）"
+            }
+          ]
+        },
+        {
+          "name": "endpoint",
+          "displayName": "端点地址",
+          "default": "127.0.0.1",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "timeoutMs",
+          "displayName": "超时(ms)",
+          "default": "2000",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "units",
+          "displayName": "脉冲当量",
+          "default": "1000",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "session",
+          "displayName": "会话",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Motion.Disconnect",
+      "displayName": "断开连接",
+      "category": "Motion",
+      "description": "关闭当前运动控制会话并释放资源。",
+      "params": [],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.DispatchPathSync",
+      "displayName": "轨迹下发·同步",
+      "category": "Motion",
+      "description": "与「轨迹下发·缓冲」共用点列与 speed/interpMode/TCP/rotSeparateSp 等。MoveAbs 逐段下发并等待完成，适合短轨迹与调试。按点列下发多轴运动。speed：TCP 模式为刀尖线速度(mm/s)；关节模式为合成 FORCE_SPEED(mm/s 量级)。interpMode=line 为直线段；spaceArc 为正运动立体圆弧(MSpherical，三点一段，适合 Helix 连续点列)。useTcpPathLength=true 时 pathLen/每段 FORCE_SPEED 按 TCP 弧长(mm)+toolOffsetJson 估算。speedAxisCount 仅影响路径长/超时与 FORCE_SPEED 比例里的 Lplan，默认 0→四轴时按 XYZ=3。 interpMode=pvt：MultiMovePvtAbs 轨迹下载（rotSeparateSp 无效）。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "speed",
+          "displayName": "速度(mm/s)",
+          "default": "100",
+          "enum": null,
+          "description": "单位 mm/s，对应连续段 FORCE_SPEED 目标；轴上加减速为固定设定（SetSpeed 或连接时 SetAccel），全程不变。\n密点轨迹的全程平均刀尖速度可远低于本参数。\nTCP 模式：刀尖线速度；关节模式：合成 FORCE_SPEED。"
+        },
+        {
+          "name": "speedAxisCount",
+          "displayName": "计速轴数",
+          "default": "0",
+          "enum": null,
+          "description": "路径长、段超时与每段 FORCE_SPEED 的 Lplan 只计前 N 轴；0 表示全部插补轴。四轴刀尖限速常用 3（仅 XYZ）。"
+        },
+        {
+          "name": "rotSeparateSp",
+          "displayName": "旋转轴单独SP",
+          "default": "false",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "line段：前speedAxisCount轴段FORCE_SPEED，其余轴SetSpeed默认SP跟动（常与speedAxisCount=3配四轴）",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        },
+        {
+          "name": "interpMode",
+          "displayName": "插补模式",
+          "default": "line",
+          "enum": [
+            "line",
+            "spaceArc",
+            "pvt"
+          ],
+          "description": "line：各轴直线段插补。\nspaceArc：正运动 MSpherical 立体圆弧（Helix 等连续点列可三段一组）。\npvt：MultiMovePvtAbs 主机规划 PVT 批量下载；全轴同窗，rotSeparateSp 无效。",
+          "choices": [
+            {
+              "value": "line",
+              "label": "line（直线）"
+            },
+            {
+              "value": "spaceArc",
+              "label": "spaceArc（立体圆弧）"
+            },
+            {
+              "value": "pvt",
+              "label": "pvt（PVT）"
+            }
+          ]
+        },
+        {
+          "name": "pvtTickMs",
+          "displayName": "PVT节拍(ms)",
+          "default": "1",
+          "enum": null,
+          "description": "interpMode=pvt 时 MultiMovePvtAbs 段时间片（毫秒），默认 1。"
+        },
+        {
+          "name": "useTcpPathLength",
+          "displayName": "TCP弧长计速",
+          "default": "false",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "true：算子 speed=刀尖 TCP 线速度(mm/s)；每段 T=L_tcp/speed、L_eff=TcpSynthesisLengthMm、FORCE_SPEED=L_eff/T（与 ReadAxes 刀尖几何一致，便于往返校验）。\nfalse：speed 为合成 FORCE_SPEED(mm/s)。\n未写时：若 toolOffsetJson 非零则按 TCP 换算；也可用 speedSpace=tcp|joint。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        },
+        {
+          "name": "unwrapRotAxis",
+          "displayName": "旋转轴同圈进站",
+          "default": "true",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "true：下发前按当前 MPOS 平移整条轨迹的旋转角，进站走最短圈，段间相对转角不变（Helix 多圈仍保留）。\nfalse：轨迹角度原样 MoveAbs，可能套圈。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        },
+        {
+          "name": "logCommands",
+          "displayName": "下发指令日志",
+          "default": "summary",
+          "enum": [
+            "off",
+            "summary",
+            "all"
+          ],
+          "description": "将下发过程写入程序日志（%LocalAppData%\\PlatformFoundation\\logs\\…\\app）。\nline/spaceArc：每段 MoveAbs(Sp)/MSpherical。\npvt：规划摘要、ZAux_Trigger、MultiMovePvtAbs 分批与各 PVT 段 ticks/pos/axisSpd。\noff=关；summary=默认（≤32段全打，更长首末+抽样）；all=更密（≤128段逐段）。",
+          "choices": [
+            {
+              "value": "off",
+              "label": "off（关）"
+            },
+            {
+              "value": "summary",
+              "label": "summary（摘要）"
+            },
+            {
+              "value": "all",
+              "label": "all（逐段）"
+            }
+          ]
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列 JSON",
+          "default": "[[0,0,0,0]]",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "result",
+          "displayName": "结果",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Motion.DispatchPathBuffer",
+      "displayName": "轨迹下发·缓冲",
+      "category": "Motion",
+      "description": "与「轨迹下发·同步」共用同一套参数。MoveAbsSp/MSphericalSp 写入控制器连续缓冲，适合密点长路径。append 追加/清缓冲；waitComplete 等到执行结束。 interpMode=pvt：MultiMovePvtAbs 轨迹下载（rotSeparateSp 无效）。",
+      "params": [
+        {
+          "name": "bufferId",
+          "displayName": "缓冲槽号",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "speed",
+          "displayName": "速度(mm/s)",
+          "default": "100",
+          "enum": null,
+          "description": "单位 mm/s；含义同「轨迹下发·同步」。"
+        },
+        {
+          "name": "speedAxisCount",
+          "displayName": "计速轴数",
+          "default": "0",
+          "enum": null,
+          "description": "含义同「轨迹下发·同步」。"
+        },
+        {
+          "name": "rotSeparateSp",
+          "displayName": "旋转轴单独SP",
+          "default": "false",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "line段：前speedAxisCount轴段FORCE_SPEED，其余轴SetSpeed默认SP跟动（常与speedAxisCount=3配四轴）",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        },
+        {
+          "name": "append",
+          "displayName": "追加",
+          "default": "false",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "false：清空控制器缓冲再写入（首段）。\ntrue：向已有缓冲追加轨迹段。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        },
+        {
+          "name": "waitComplete",
+          "displayName": "等到完成",
+          "default": "",
+          "enum": [
+            "",
+            "true",
+            "false"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "",
+              "label": "自动（随追加开关）"
+            },
+            {
+              "value": "true",
+              "label": "true（等到完成）"
+            },
+            {
+              "value": "false",
+              "label": "false（下发后返回）"
+            }
+          ]
+        },
+        {
+          "name": "interpMode",
+          "displayName": "插补模式",
+          "default": "line",
+          "enum": [
+            "line",
+            "spaceArc",
+            "pvt"
+          ],
+          "description": "line：各轴直线段插补。\nspaceArc：正运动 MSpherical 立体圆弧（Helix 等连续点列可三段一组）。\npvt：MultiMovePvtAbs 主机规划 PVT 批量下载；全轴同窗，rotSeparateSp 无效。",
+          "choices": [
+            {
+              "value": "line",
+              "label": "line（直线）"
+            },
+            {
+              "value": "spaceArc",
+              "label": "spaceArc（立体圆弧）"
+            },
+            {
+              "value": "pvt",
+              "label": "pvt（PVT）"
+            }
+          ]
+        },
+        {
+          "name": "pvtTickMs",
+          "displayName": "PVT节拍(ms)",
+          "default": "1",
+          "enum": null,
+          "description": "interpMode=pvt 时 MultiMovePvtAbs 段时间片（毫秒），默认 1。"
+        },
+        {
+          "name": "useTcpPathLength",
+          "displayName": "TCP弧长计速",
+          "default": "false",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "true：算子 speed=刀尖 TCP 线速度(mm/s)；每段 T=L_tcp/speed、L_eff=TcpSynthesisLengthMm、FORCE_SPEED=L_eff/T（与 ReadAxes 刀尖几何一致，便于往返校验）。\nfalse：speed 为合成 FORCE_SPEED(mm/s)。\n未写时：若 toolOffsetJson 非零则按 TCP 换算；也可用 speedSpace=tcp|joint。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        },
+        {
+          "name": "unwrapRotAxis",
+          "displayName": "旋转轴同圈进站",
+          "default": "true",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "true：下发前按当前 MPOS 平移整条轨迹的旋转角，进站走最短圈，段间相对转角不变（Helix 多圈仍保留）。\nfalse：轨迹角度原样 MoveAbs，可能套圈。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        },
+        {
+          "name": "logCommands",
+          "displayName": "下发指令日志",
+          "default": "summary",
+          "enum": [
+            "off",
+            "summary",
+            "all"
+          ],
+          "description": "将下发过程写入程序日志（%LocalAppData%\\PlatformFoundation\\logs\\…\\app）。\nline/spaceArc：每段 MoveAbs(Sp)/MSpherical。\npvt：规划摘要、ZAux_Trigger、MultiMovePvtAbs 分批与各 PVT 段 ticks/pos/axisSpd。\noff=关；summary=默认（≤32段全打，更长首末+抽样）；all=更密（≤128段逐段）。",
+          "choices": [
+            {
+              "value": "off",
+              "label": "off（关）"
+            },
+            {
+              "value": "summary",
+              "label": "summary（摘要）"
+            },
+            {
+              "value": "all",
+              "label": "all（逐段）"
+            }
+          ]
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列 JSON",
+          "default": "[[0,0,0,0]]",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "result",
+          "displayName": "结果",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Motion.ReadAxes",
+      "displayName": "轴状态采集",
+      "category": "Motion",
+      "description": "读取轴位置/速度。positionSource=mpos 反馈位置(MPOS，推荐采集)；dpos 指令位置。采样 JSON 同时带 mpos/dpos 字段便于对比。refreshMs>0 时流程开始即后台采样直至流程结束、stopInBit 对应 DI 有效电平、或 maxMonitorMs 超时；此为期望间隔，simulator 网口下每轴独立读，实测 Hz 见运行日志(~Hz avg)。为轨迹更密请 includeVelocity=false、refreshMs≥5。trailSpace=tcp 时 3D 轨迹为刀尖(含 toolOffsetJson/rotAxis，与 TcpSpeed 一致)。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "includeVelocity",
+          "displayName": "包含合速度(mm/s)",
+          "default": "false",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "true：采样 JSON 含 velocity（线性轴为 mm/s 量级，与 MPOS 用户单位一致）。\nfalse：仅位置，轨迹更密。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        },
+        {
+          "name": "positionSource",
+          "displayName": "位置来源",
+          "default": "mpos",
+          "enum": [
+            "mpos",
+            "dpos"
+          ],
+          "description": "mpos：测量位置 MPOS（反馈，推荐）。\ndpos：指令位置 DPOS。",
+          "choices": [
+            {
+              "value": "mpos",
+              "label": "mpos（反馈位置）"
+            },
+            {
+              "value": "dpos",
+              "label": "dpos（指令位置）"
+            }
+          ]
+        },
+        {
+          "name": "refreshMs",
+          "displayName": "监控刷新(ms)",
+          "default": "100",
+          "enum": null,
+          "description": "后台采样间隔；界面推算 TCP 速度时用同一间隔（Native sync 带回 samplePeriodMs）。过小会加重网口读轴负载。"
+        },
+        {
+          "name": "tcpSpeedWindowMs",
+          "displayName": "刀尖速度滑动窗(ms)",
+          "default": "400",
+          "enum": null,
+          "description": "刀尖速度显示：在最近约该时长内刀尖位移÷时间，并带 EMA。与 Dispatch 的 speed 目标无关；密路径看「全程均速」更接近实际。"
+        },
+        {
+          "name": "maxMonitorMs",
+          "displayName": "监控超时(ms)",
+          "default": "600000",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "maxTrailPoses",
+          "displayName": "轨迹保留点数(0不限)",
+          "default": "20000",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "trailSpace",
+          "displayName": "3D轨迹空间",
+          "default": "joint",
+          "enum": [
+            "joint",
+            "tcp"
+          ],
+          "description": "3D 窗口坐标系恒为关节轴 0–2；本参数保留供后续导出/扩展，当前不改变 3D 显示。",
+          "choices": [
+            {
+              "value": "joint",
+              "label": "joint（关节）"
+            },
+            {
+              "value": "tcp",
+              "label": "tcp（刀尖）"
+            }
+          ]
+        },
+        {
+          "name": "stopInBit",
+          "displayName": "停止采集IN(-1关)",
+          "default": "-1",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "stopInExpected",
+          "displayName": "停止IN有效电平",
+          "default": "1",
+          "enum": [
+            "0",
+            "1"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "0",
+              "label": "0（低）"
+            },
+            {
+              "value": "1",
+              "label": "1（高）"
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "stopInBit",
+          "displayName": "停止IN",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "axisDataJson",
+          "displayName": "轴数据",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Motion.MoveAbs",
+      "displayName": "绝对定位",
+      "category": "Motion",
+      "description": "指定轴以设定速度运动到绝对目标位置。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "position",
+          "displayName": "目标位置(mm)",
+          "default": "0",
+          "enum": null,
+          "description": "线性轴为 mm；旋转轴为度。"
+        },
+        {
+          "name": "speed",
+          "displayName": "速度(mm/s)",
+          "default": "100",
+          "enum": null,
+          "description": "单位 mm/s（线性平移轴）。旋转轴为度/s。数值直接写入 ZAux SetSpeed/段速，与 MPOS 同为 Connect units 下的用户单位。"
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.MoveRel",
+      "displayName": "相对定位",
+      "category": "Motion",
+      "description": "指定轴以设定速度相对当前位置移动给定增量。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "delta",
+          "displayName": "位移增量(mm)",
+          "default": "1",
+          "enum": null,
+          "description": "线性轴为 mm；旋转轴为度。"
+        },
+        {
+          "name": "speed",
+          "displayName": "速度(mm/s)",
+          "default": "100",
+          "enum": null,
+          "description": "单位 mm/s（线性平移轴）。旋转轴为度/s。数值直接写入 ZAux SetSpeed/段速，与 MPOS 同为 Connect units 下的用户单位。"
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.Jog",
+      "displayName": "点动运行",
+      "category": "Motion",
+      "description": "在限定时间内按方向点动指定轴，常用于对刀与调试。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "direction",
+          "displayName": "方向",
+          "default": "1",
+          "enum": [
+            "1",
+            "-1"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "1",
+              "label": "1（正向）"
+            },
+            {
+              "value": "-1",
+              "label": "-1（反向）"
+            }
+          ]
+        },
+        {
+          "name": "speed",
+          "displayName": "速度(mm/s)",
+          "default": "50",
+          "enum": null,
+          "description": "单位 mm/s（线性平移轴）。旋转轴为度/s。数值直接写入 ZAux SetSpeed/段速，与 MPOS 同为 Connect units 下的用户单位。"
+        },
+        {
+          "name": "maxMs",
+          "displayName": "最长(ms)",
+          "default": "200",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.Stop",
+      "displayName": "运动停止",
+      "category": "Motion",
+      "description": "减速停止或急停单轴/全部轴。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号(-1全部)",
+          "default": "-1",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "emergency",
+          "displayName": "急停",
+          "default": "false",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "true：急停；false：减速停止。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.Home",
+      "displayName": "回原点",
+      "category": "Motion",
+      "description": "按回零模式驱动轴寻找机械原点并建立坐标基准。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "mode",
+          "displayName": "回零模式",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "speed",
+          "displayName": "回零速度(mm/s)",
+          "default": "50",
+          "enum": null,
+          "description": "单位 mm/s（线性平移轴）。旋转轴为度/s。数值直接写入 ZAux SetSpeed/段速，与 MPOS 同为 Connect units 下的用户单位。"
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.WaitDone",
+      "displayName": "等待运动完成",
+      "category": "Motion",
+      "description": "阻塞直至指定轴（或全部轴）运动到位或超时。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号(-1全部)",
+          "default": "-1",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "timeoutMs",
+          "displayName": "超时(ms)",
+          "default": "30000",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.SetSpeed",
+      "displayName": "速度参数设置",
+      "category": "Motion",
+      "description": "设置单轴的运行速度与加速度等运动学参数。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "speed",
+          "displayName": "速度(mm/s)",
+          "default": "100",
+          "enum": null,
+          "description": "单位 mm/s（线性平移轴）。旋转轴为度/s。数值直接写入 ZAux SetSpeed/段速，与 MPOS 同为 Connect units 下的用户单位。"
+        },
+        {
+          "name": "accel",
+          "displayName": "加速度(mm/s²)",
+          "default": "500",
+          "enum": null,
+          "description": "单位 mm/s²（旋转轴为度/s²）。与 Connect 的 units 脉冲当量配合使用。"
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.SetAxisParams",
+      "displayName": "轴参数设置",
+      "category": "Motion",
+      "description": "写入 ZAux SetSpeed/SetAccel/SetDecel/SetUnits。留空参数不修改。monitor 路径经 PlatformMonitor；用于 rotSeparateSp 前单独设置旋转轴速度上限等。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号",
+          "default": "0",
+          "enum": null,
+          "description": "物理轴号 0 起；四轴机旋转轴多为 3。"
+        },
+        {
+          "name": "speed",
+          "displayName": "速度",
+          "default": "",
+          "enum": null,
+          "description": "mm/s 或 deg/s；空=不改"
+        },
+        {
+          "name": "accel",
+          "displayName": "加速度",
+          "default": "",
+          "enum": null,
+          "description": "ZAux SetAccel；留空不改。线性 mm/s²，旋转 °/s²。"
+        },
+        {
+          "name": "decel",
+          "displayName": "减速度",
+          "default": "",
+          "enum": null,
+          "description": "ZAux SetDecel；留空不改。"
+        },
+        {
+          "name": "units",
+          "displayName": "脉冲当量",
+          "default": "",
+          "enum": null,
+          "description": "ZAux SetUnits 脉冲当量；留空不改。通常 Connect 已设，勿随意改运行中轴。"
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.EnableAxis",
+      "displayName": "伺服使能",
+      "category": "Motion",
+      "description": "接通或断开指定轴伺服驱动使能。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "enable",
+          "displayName": "使能",
+          "default": "true",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "true：伺服使能；false：下使能。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.ReadDigitalIn",
+      "displayName": "数字量输入",
+      "category": "IO",
+      "description": "读取一组数字输入点的当前电平状态。",
+      "params": [
+        {
+          "name": "bit",
+          "displayName": "起始位",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "count",
+          "displayName": "位数",
+          "default": "1",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "bitsJson",
+          "displayName": "DI",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Motion.WriteDigitalOut",
+      "displayName": "数字量输出",
+      "category": "IO",
+      "description": "设置数字输出点的电平。",
+      "params": [
+        {
+          "name": "bit",
+          "displayName": "输出位",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "value",
+          "displayName": "输出值",
+          "default": "1",
+          "enum": [
+            "0",
+            "1"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "0",
+              "label": "0（低）"
+            },
+            {
+              "value": "1",
+              "label": "1（高）"
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.WaitDigitalIn",
+      "displayName": "等待数字输入",
+      "category": "IO",
+      "description": "阻塞直至 DI 满足条件。conditionsJson 非空时多路等待：[[bit,expected],...]；match=all 全部满足，any 任一满足。ZMotion 连接时轮询 GetIn。timeoutMs<=0 一直等。",
+      "params": [
+        {
+          "name": "bit",
+          "displayName": "输入位",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "expected",
+          "displayName": "期望电平",
+          "default": "1",
+          "enum": [
+            "0",
+            "1"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "0",
+              "label": "0（低）"
+            },
+            {
+              "value": "1",
+              "label": "1（高）"
+            }
+          ]
+        },
+        {
+          "name": "conditionsJson",
+          "displayName": "条件 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "match",
+          "displayName": "匹配",
+          "default": "all",
+          "enum": [
+            "all",
+            "any"
+          ],
+          "description": "all：conditionsJson 中全部 DI 满足。\nany：任一满足即继续。",
+          "choices": [
+            {
+              "value": "all",
+              "label": "all（全部满足）"
+            },
+            {
+              "value": "any",
+              "label": "any（任一满足）"
+            }
+          ]
+        },
+        {
+          "name": "timeoutMs",
+          "displayName": "超时(ms)",
+          "default": "5000",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.PulseOut",
+      "displayName": "脉冲输出",
+      "category": "IO",
+      "description": "在数字输出上产生固定宽度的脉冲信号。",
+      "params": [
+        {
+          "name": "bit",
+          "displayName": "输出位",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "pulseMs",
+          "displayName": "脉宽(ms)",
+          "default": "100",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.ReadAlarm",
+      "displayName": "伺服报警读取",
+      "category": "Safety",
+      "description": "读取轴或全局伺服报警状态。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号(-1全局)",
+          "default": "-1",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.ClearAlarm",
+      "displayName": "报警复位",
+      "category": "Safety",
+      "description": "清除伺服或驱动器报警并尝试恢复运行。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号(-1全部)",
+          "default": "-1",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.ReadLimits",
+      "displayName": "读取限位",
+      "category": "Safety",
+      "description": "读取硬/软限位映射与 AXISSTATUS（含 pos/neg 兼容字段）。连接 ZMotion 时需 zauxdll 限位 API。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号",
+          "default": "0",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "limitsJson",
+          "displayName": "限位",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Motion.SetLimits",
+      "displayName": "设置限位",
+      "category": "Safety",
+      "description": "设置 FwdIn/RevIn/DatumIn 与 FsLimit/RsLimit；参数留空则不修改，IN 填 -1 取消映射。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "fwdIn",
+          "displayName": "正硬限位IN",
+          "default": "",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "revIn",
+          "displayName": "负硬限位IN",
+          "default": "",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "datumIn",
+          "displayName": "原点IN",
+          "default": "",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "fsLimit",
+          "displayName": "正向软限位",
+          "default": "",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "rsLimit",
+          "displayName": "负向软限位",
+          "default": "",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "limitsJson",
+          "displayName": "限位",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Motion.CompareOut",
+      "displayName": "位置比较输出",
+      "category": "Motion",
+      "description": "当轴到达比较位置时触发数字输出，用于飞拍、打标等。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "position",
+          "displayName": "比较位置",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "outBit",
+          "displayName": "输出位",
+          "default": "0",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.CamTable",
+      "displayName": "电子凸轮",
+      "category": "Motion",
+      "description": "按凸轮表建立主轴与从轴的位置耦合关系。",
+      "params": [
+        {
+          "name": "masterAxis",
+          "displayName": "主轴",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "slaveAxis",
+          "displayName": "从轴",
+          "default": "1",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "tableJson",
+          "displayName": "凸轮表 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.Handwheel",
+      "displayName": "手轮引导",
+      "category": "Motion",
+      "description": "根据手轮输入按倍率引导轴运动，用于手动微调。",
+      "params": [
+        {
+          "name": "axis",
+          "displayName": "轴号",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "ratio",
+          "displayName": "倍率",
+          "default": "1",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Flow.Delay",
+      "displayName": "流程延时",
+      "category": "Flow",
+      "description": "在流程中等待指定毫秒数后继续执行。",
+      "params": [
+        {
+          "name": "ms",
+          "displayName": "延时(ms)",
+          "default": "100",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Flow.Log",
+      "displayName": "运行日志",
+      "category": "Flow",
+      "description": "向运行报告输出一条带级别的文本日志。",
+      "params": [
+        {
+          "name": "level",
+          "displayName": "级别",
+          "default": "info",
+          "enum": [
+            "debug",
+            "info",
+            "warn",
+            "error"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "debug",
+              "label": "debug"
+            },
+            {
+              "value": "info",
+              "label": "info"
+            },
+            {
+              "value": "warn",
+              "label": "warn"
+            },
+            {
+              "value": "error",
+              "label": "error"
+            }
+          ]
+        },
+        {
+          "name": "message",
+          "displayName": "消息",
+          "default": "",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Flow.SetVariable",
+      "displayName": "变量赋值",
+      "category": "Flow",
+      "description": "在流程上下文中写入命名变量，供后续算子引用。",
+      "params": [
+        {
+          "name": "name",
+          "displayName": "变量名",
+          "default": "var1",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "value",
+          "displayName": "值",
+          "default": "",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "value",
+          "displayName": "值",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Flow.Assert",
+      "displayName": "条件断言",
+      "category": "Flow",
+      "description": "比较两值，不满足时中止流程并记录错误。",
+      "params": [
+        {
+          "name": "left",
+          "displayName": "左操作数",
+          "default": "",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "op",
+          "displayName": "比较符",
+          "default": "eq",
+          "enum": [
+            "eq",
+            "ne",
+            "gt",
+            "lt",
+            "ge",
+            "le"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "eq",
+              "label": "eq（等于）"
+            },
+            {
+              "value": "ne",
+              "label": "ne（不等于）"
+            },
+            {
+              "value": "gt",
+              "label": "gt（大于）"
+            },
+            {
+              "value": "lt",
+              "label": "lt（小于）"
+            },
+            {
+              "value": "ge",
+              "label": "ge（大于等于）"
+            },
+            {
+              "value": "le",
+              "label": "le（小于等于）"
+            }
+          ]
+        },
+        {
+          "name": "right",
+          "displayName": "右操作数",
+          "default": "",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Flow.Branch",
+      "displayName": "条件分支",
+      "category": "Flow",
+      "description": "根据比较结果从真/假执行出口选择后续分支。",
+      "params": [
+        {
+          "name": "left",
+          "displayName": "左操作数",
+          "default": "",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "op",
+          "displayName": "比较符",
+          "default": "eq",
+          "enum": [
+            "eq",
+            "ne",
+            "gt",
+            "lt",
+            "ge",
+            "le"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "eq",
+              "label": "eq（等于）"
+            },
+            {
+              "value": "ne",
+              "label": "ne（不等于）"
+            },
+            {
+              "value": "gt",
+              "label": "gt（大于）"
+            },
+            {
+              "value": "lt",
+              "label": "lt（小于）"
+            },
+            {
+              "value": "ge",
+              "label": "ge（大于等于）"
+            },
+            {
+              "value": "le",
+              "label": "le（小于等于）"
+            }
+          ]
+        },
+        {
+          "name": "right",
+          "displayName": "右操作数",
+          "default": "",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOutTrue",
+          "displayName": "真",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "execOutFalse",
+          "displayName": "假",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "branch",
+          "displayName": "分支",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Line",
+      "displayName": "直线段生成",
+      "category": "Traj",
+      "description": "在两工位姿之间线性插补生成点列。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "startJson",
+          "displayName": "起点 JSON",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "endJson",
+          "displayName": "终点 JSON",
+          "default": "[10,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "mode",
+          "displayName": "模式",
+          "default": "spacing",
+          "enum": [
+            "spacing",
+            "count"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "spacing",
+              "label": "spacing（按步长）"
+            },
+            {
+              "value": "count",
+              "label": "count（按点数）"
+            }
+          ]
+        },
+        {
+          "name": "stepLength",
+          "displayName": "步长",
+          "default": "1",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "pointCount",
+          "displayName": "点数",
+          "default": "10",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.PolylineDensify",
+      "displayName": "折线加密",
+      "category": "Traj",
+      "description": "对折线路径按最大弦长插点加密。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "maxChord",
+          "displayName": "最大弦长",
+          "default": "1",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsIn",
+          "displayName": "点列入",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列出",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Rectangle",
+      "displayName": "矩形轨迹",
+      "category": "Traj",
+      "description": "生成矩形轮廓（可闭合）。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "centerJson",
+          "displayName": "中心 JSON",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "width",
+          "displayName": "宽度",
+          "default": "10",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "height",
+          "displayName": "高度",
+          "default": "10",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "plane",
+          "displayName": "平面",
+          "default": "XY",
+          "enum": [
+            "XY",
+            "YZ",
+            "ZX",
+            "XZ"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "XY",
+              "label": "XY"
+            },
+            {
+              "value": "YZ",
+              "label": "YZ"
+            },
+            {
+              "value": "ZX",
+              "label": "ZX"
+            },
+            {
+              "value": "XZ",
+              "label": "XZ"
+            }
+          ]
+        },
+        {
+          "name": "closed",
+          "displayName": "闭合",
+          "default": "true",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "true：首尾闭合矩形；false：开口四段。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        },
+        {
+          "name": "clockwise",
+          "displayName": "顺时针",
+          "default": "true",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "true：顺时针；false：逆时针。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Circle",
+      "displayName": "圆弧整圆",
+      "category": "Traj",
+      "description": "按圆心、半径与扫角采样圆弧或整圆。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "centerJson",
+          "displayName": "圆心 JSON",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "radius",
+          "displayName": "半径",
+          "default": "5",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "plane",
+          "displayName": "平面",
+          "default": "XY",
+          "enum": [
+            "XY",
+            "YZ",
+            "ZX",
+            "XZ"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "XY",
+              "label": "XY"
+            },
+            {
+              "value": "YZ",
+              "label": "YZ"
+            },
+            {
+              "value": "ZX",
+              "label": "ZX"
+            },
+            {
+              "value": "XZ",
+              "label": "XZ"
+            }
+          ]
+        },
+        {
+          "name": "startAngleDeg",
+          "displayName": "起始角(度)",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "sweepAngleDeg",
+          "displayName": "扫角(度)",
+          "default": "360",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "stepAngleDeg",
+          "displayName": "步进角(度)",
+          "default": "5",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Arc3Point",
+      "displayName": "三点圆弧",
+      "category": "Traj",
+      "description": "过起点、途经点、终点的圆弧采样。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "p1Json",
+          "displayName": "起点 JSON",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "p2Json",
+          "displayName": "途经 JSON",
+          "default": "[5,5,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "p3Json",
+          "displayName": "终点 JSON",
+          "default": "[10,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "plane",
+          "displayName": "平面",
+          "default": "XY",
+          "enum": [
+            "XY",
+            "YZ",
+            "ZX",
+            "XZ"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "XY",
+              "label": "XY"
+            },
+            {
+              "value": "YZ",
+              "label": "YZ"
+            },
+            {
+              "value": "ZX",
+              "label": "ZX"
+            },
+            {
+              "value": "XZ",
+              "label": "XZ"
+            }
+          ]
+        },
+        {
+          "name": "stepAngleDeg",
+          "displayName": "步进角(度)",
+          "default": "5",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Spline",
+      "displayName": "样条轨迹",
+      "category": "Traj",
+      "description": "过控制点的 Catmull-Rom 样条采样。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "控制点 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "samplesPerSegment",
+          "displayName": "每段采样数",
+          "default": "8",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "tension",
+          "displayName": "张力",
+          "default": "0",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsIn",
+          "displayName": "点列入",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列出",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.BlendCorner",
+      "displayName": "拐角倒圆",
+      "category": "Traj",
+      "description": "对折线拐角做圆弧过渡（fillet）。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "blendRadius",
+          "displayName": "倒角半径",
+          "default": "1",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "plane",
+          "displayName": "平面",
+          "default": "XY",
+          "enum": [
+            "XY",
+            "YZ",
+            "ZX",
+            "XZ"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "XY",
+              "label": "XY"
+            },
+            {
+              "value": "YZ",
+              "label": "YZ"
+            },
+            {
+              "value": "ZX",
+              "label": "ZX"
+            },
+            {
+              "value": "XZ",
+              "label": "XZ"
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsIn",
+          "displayName": "点列入",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列出",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Resample",
+      "displayName": "等距重采样",
+      "category": "Traj",
+      "description": "沿路径按弧长等间距重采样。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "spacing",
+          "displayName": "间距",
+          "default": "1",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "includeEndpoints",
+          "displayName": "包含端点",
+          "default": "true",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "true：保留首末端点；false：仅内部重采样点。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsIn",
+          "displayName": "点列入",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列出",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Rotate",
+      "displayName": "轨迹旋转",
+      "category": "Traj",
+      "description": "在指定平面内绕中心旋转点列。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "centerJson",
+          "displayName": "中心 JSON",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "angleDeg",
+          "displayName": "角度(度)",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "plane",
+          "displayName": "平面",
+          "default": "XY",
+          "enum": [
+            "XY",
+            "YZ",
+            "ZX",
+            "XZ"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "XY",
+              "label": "XY"
+            },
+            {
+              "value": "YZ",
+              "label": "YZ"
+            },
+            {
+              "value": "ZX",
+              "label": "ZX"
+            },
+            {
+              "value": "XZ",
+              "label": "XZ"
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsIn",
+          "displayName": "点列入",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列出",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Scale",
+      "displayName": "轨迹缩放",
+      "category": "Traj",
+      "description": "绕中心按各轴比例缩放点列。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "centerJson",
+          "displayName": "中心 JSON",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "scaleJson",
+          "displayName": "比例 JSON",
+          "default": "[1,1,1,1]",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsIn",
+          "displayName": "点列入",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列出",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Reverse",
+      "displayName": "轨迹反向",
+      "category": "Traj",
+      "description": "颠倒点列顺序。",
+      "params": [
+        {
+          "name": "pointsJson",
+          "displayName": "点列 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsIn",
+          "displayName": "点列入",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列出",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Concatenate",
+      "displayName": "轨迹拼接",
+      "category": "Traj",
+      "description": "首尾衔接两段点列。",
+      "params": [
+        {
+          "name": "firstJson",
+          "displayName": "第一段 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "secondJson",
+          "displayName": "第二段 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "skipDuplicateJoin",
+          "displayName": "去重连接点",
+          "default": "true",
+          "enum": [
+            "false",
+            "true"
+          ],
+          "description": "true：拼接时若首尾重合则去掉重复点。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Spiral",
+      "displayName": "平面螺旋",
+      "category": "Traj",
+      "description": "阿基米德平面螺旋，适用于扫描或涂胶路径。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "centerJson",
+          "displayName": "中心 JSON",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "startRadius",
+          "displayName": "起始半径",
+          "default": "0",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "endRadius",
+          "displayName": "结束半径",
+          "default": "10",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "turns",
+          "displayName": "圈数",
+          "default": "2",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "plane",
+          "displayName": "平面",
+          "default": "XY",
+          "enum": [
+            "XY",
+            "YZ",
+            "ZX",
+            "XZ"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "XY",
+              "label": "XY"
+            },
+            {
+              "value": "YZ",
+              "label": "YZ"
+            },
+            {
+              "value": "ZX",
+              "label": "ZX"
+            },
+            {
+              "value": "XZ",
+              "label": "XZ"
+            }
+          ]
+        },
+        {
+          "name": "stepAngleDeg",
+          "displayName": "步进角(度)",
+          "default": "5",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Helix",
+      "displayName": "圆柱螺旋线",
+      "category": "Traj",
+      "description": "圆柱螺旋（仅平移轴）：圆弧面内两轴 + 轴向 helixAxis；第四轴请接「螺旋线第四轴」。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "centerJson",
+          "displayName": "中心 JSON",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "radius",
+          "displayName": "半径",
+          "default": "5",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "pitch",
+          "displayName": "螺距",
+          "default": "2",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "turns",
+          "displayName": "圈数",
+          "default": "1",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "helixAxis",
+          "displayName": "轴向轴号",
+          "default": "2",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "plane",
+          "displayName": "平面",
+          "default": "XY",
+          "enum": [
+            "XY",
+            "YZ",
+            "ZX",
+            "XZ"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "XY",
+              "label": "XY"
+            },
+            {
+              "value": "YZ",
+              "label": "YZ"
+            },
+            {
+              "value": "ZX",
+              "label": "ZX"
+            },
+            {
+              "value": "XZ",
+              "label": "XZ"
+            }
+          ]
+        },
+        {
+          "name": "stepAngleDeg",
+          "displayName": "步进角(度)",
+          "default": "5",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.OutwardNormalAxis",
+      "displayName": "路径外法向轴",
+      "category": "Traj",
+      "description": "通用：由输入点列在轴0-1平面内切向求外法向角(度)，写入 normalAxis；多圈自动展开。适用于圆弧、螺旋等平面路径。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "normalAxis",
+          "displayName": "法向轴号",
+          "default": "3",
+          "enum": null,
+          "description": "写入外法向角(度)的轴号（常为 3，与 motion.rotAxis 一致）。"
+        },
+        {
+          "name": "normalOffsetDeg",
+          "displayName": "法向角偏置(度)",
+          "default": "0",
+          "enum": null,
+          "description": "在由点列几何算出的法向角上叠加的常数偏置(度)。法向由轴0–1平面内切向逆时针转 90°得到。"
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsIn",
+          "displayName": "点列入",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列出",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.TcpSpeed4Axis",
+      "displayName": "TCP匀速四轴",
+      "category": "Traj",
+      "description": "方案A：在 TCP 空间按 stepMm 加密路径并反算关节；pivot=轴0-2，旋转轴 rotAxis(度)，工具偏置在旋转系。接 DispatchPath 时 speed=刀尖 TCP 速度(mm/s)、useTcpPathLength=true。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "路点 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "inputMode",
+          "displayName": "输入",
+          "default": "joint",
+          "enum": [
+            "joint",
+            "tcp"
+          ],
+          "description": "joint（默认）：路点 0–2 为枢轴 mm，刀尖步长按 ForwardTcp 计距（接 Traj.Arc3Point 等枢轴几何时用此项）。\ntcp：路点 0–2 为刀尖 XYZ；枢轴当刀尖逆解会错轨、PVT 极慢（实测可仅 ~0.05 mm/s 而设定 10）。",
+          "choices": [
+            {
+              "value": "joint",
+              "label": "joint（枢轴）"
+            },
+            {
+              "value": "tcp",
+              "label": "tcp（刀尖）"
+            }
+          ]
+        },
+        {
+          "name": "stepMm",
+          "displayName": "TCP步长(mm)",
+          "default": "1",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsIn",
+          "displayName": "点列入",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列出",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.Zigzag",
+      "displayName": "弓字形填充",
+      "category": "Traj",
+      "description": "矩形区域内弓字形往返扫描线。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "centerJson",
+          "displayName": "中心 JSON",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "width",
+          "displayName": "宽度",
+          "default": "20",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "height",
+          "displayName": "高度",
+          "default": "10",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "lineSpacing",
+          "displayName": "线间距",
+          "default": "1",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "plane",
+          "displayName": "平面",
+          "default": "XY",
+          "enum": [
+            "XY",
+            "YZ",
+            "ZX",
+            "XZ"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": "XY",
+              "label": "XY"
+            },
+            {
+              "value": "YZ",
+              "label": "YZ"
+            },
+            {
+              "value": "ZX",
+              "label": "ZX"
+            },
+            {
+              "value": "XZ",
+              "label": "XZ"
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.PathMetrics",
+      "displayName": "轨迹度量",
+      "category": "Traj",
+      "description": "计算点数、路径长度与包围盒，输出 metrics JSON，不生成新轨迹。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsIn",
+          "displayName": "点列入",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "metricsJson",
+          "displayName": "度量",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Traj.FromCsv",
+      "displayName": "CSV 导入",
+      "category": "Traj",
+      "description": "从 CSV 文本或文件路径解析点列。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "csvText",
+          "displayName": "CSV 文本",
+          "default": "",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "filePath",
+          "displayName": "文件路径",
+          "default": "",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "delimiter",
+          "displayName": "分隔符",
+          "default": ",",
+          "enum": [
+            ",",
+            ";",
+            "\t",
+            "|"
+          ],
+          "description": null,
+          "choices": [
+            {
+              "value": ",",
+              "label": "逗号 ,"
+            },
+            {
+              "value": ";",
+              "label": "分号 ;"
+            },
+            {
+              "value": "\t",
+              "label": "Tab"
+            },
+            {
+              "value": "|",
+              "label": "竖线 |"
+            }
+          ]
+        },
+        {
+          "name": "skipHeaderRows",
+          "displayName": "跳过首行数",
+          "default": "1",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Data.LoadPoints",
+      "displayName": "加载点位表",
+      "category": "Data",
+      "description": "构造或注入多轴点列数据，供运动算子消费。",
+      "params": [
+        {
+          "name": "pointsJson",
+          "displayName": "点列 JSON",
+          "default": "[[0,0,0,0]]",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Data.TransformPoints",
+      "displayName": "点位坐标变换",
+      "category": "Data",
+      "description": "对点列施加各轴偏置或整体平移变换。",
+      "params": [
+        {
+          "name": "pointsJson",
+          "displayName": "点列 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "offsetJson",
+          "displayName": "各轴偏置",
+          "default": "[0,0,0,0]",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "Data.MergeAxes",
+      "displayName": "轴数据合并",
+      "category": "Data",
+      "description": "将两路轴状态或采样 JSON 合并为一路数据。",
+      "params": [
+        {
+          "name": "firstJson",
+          "displayName": "第一路 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        },
+        {
+          "name": "secondJson",
+          "displayName": "第二路 JSON",
+          "default": "[]",
+          "enum": null,
+          "description": null
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.WaitEvent",
+      "displayName": "等待监视事件",
+      "category": "Motion",
+      "description": "经 PlatformMonitor 等待命名事件（pulse/latch）。需 motion.backend=monitor 且 Monitor 已连接。",
+      "params": [
+        {
+          "name": "name",
+          "displayName": "事件名",
+          "default": ""
+        },
+        {
+          "name": "mode",
+          "displayName": "模式",
+          "default": "pulse",
+          "description": "pulse：等待脉冲边沿。\nlatch：锁存直到 ackLatch。",
+          "choices": [
+            {
+              "value": "pulse",
+              "label": "pulse（脉冲）"
+            },
+            {
+              "value": "latch",
+              "label": "latch（锁存）"
+            }
+          ],
+          "enum": [
+            "pulse",
+            "latch"
+          ]
+        },
+        {
+          "name": "timeoutMs",
+          "displayName": "超时(ms)",
+          "default": "5000"
+        },
+        {
+          "name": "ackLatch",
+          "displayName": "应答锁存",
+          "default": "false",
+          "description": "mode=latch 时，true 表示收到事件后需应答清除锁存。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ],
+          "enum": [
+            "false",
+            "true"
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        }
+      ]
+    },
+    {
+      "type": "Motion.DispatchPath",
+      "displayName": "轨迹下发·同步(旧)",
+      "category": "Motion",
+      "description": "旧类型名，语义同 Motion.DispatchPathSync。",
+      "params": [
+        {
+          "name": "axisCount",
+          "displayName": "轴数",
+          "default": "4"
+        },
+        {
+          "name": "speed",
+          "displayName": "速度(mm/s)",
+          "default": "100",
+          "description": "（旧类型名，同轨迹下发·同步）单位 mm/s；TCP 为刀尖线速度，关节为合成 FORCE_SPEED。"
+        },
+        {
+          "name": "speedAxisCount",
+          "displayName": "计速轴数",
+          "default": "0",
+          "description": "含义同轨迹下发·同步。"
+        },
+        {
+          "name": "rotSeparateSp",
+          "displayName": "旋转轴单独SP",
+          "default": "false",
+          "description": "true：interpMode=line 时前 speedAxisCount 轴用段 FORCE_SPEED，其余轴单独 MoveAbs(Sp) 按轴 SetSpeed 跟动（不占 XYZ 合成限速）。\nfalse：全轴共一条 MoveAbs(Sp)（默认，zsimu 小缓冲更省槽位）。\n需 speedAxisCount 小于轴数且大于 0。\ninterpMode=pvt 时本参数无效（四轴同窗 PVT）。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ],
+          "enum": [
+            "false",
+            "true"
+          ]
+        },
+        {
+          "name": "interpMode",
+          "displayName": "插补模式",
+          "default": "line",
+          "description": "line：各轴直线段插补。\nspaceArc：正运动 MSpherical 立体圆弧（Helix 等连续点列可三段一组）。\npvt：MultiMovePvtAbs 主机规划 PVT 批量下载；全轴同窗，rotSeparateSp 无效。",
+          "choices": [
+            {
+              "value": "line",
+              "label": "line（直线）"
+            },
+            {
+              "value": "spaceArc",
+              "label": "spaceArc（立体圆弧）"
+            },
+            {
+              "value": "pvt",
+              "label": "pvt（PVT）"
+            }
+          ],
+          "enum": [
+            "line",
+            "spaceArc",
+            "pvt"
+          ]
+        },
+        {
+          "name": "pvtTickMs",
+          "displayName": "PVT节拍(ms)",
+          "default": "1",
+          "description": "interpMode=pvt 时控制器 1 tick 的时长（ms），默认 1，应与 SERVO_PERIOD 一致（常见 1000µs→1ms）。\nT_plan=L/V 量化为 ticks 后，段末速度按 T_act=ticks×本参数重算。speed/useTcpPathLength/speedAxisCount 与 line 段计速一致。"
+        },
+        {
+          "name": "useTcpPathLength",
+          "displayName": "TCP弧长计速",
+          "default": "false",
+          "description": "true：算子 speed=刀尖 TCP 线速度(mm/s)；每段 T=L_tcp/speed、L_eff=TcpSynthesisLengthMm、FORCE_SPEED=L_eff/T（与 ReadAxes 刀尖几何一致，便于往返校验）。\nfalse：speed 为合成 FORCE_SPEED(mm/s)。\n未写时：若 toolOffsetJson 非零则按 TCP 换算；也可用 speedSpace=tcp|joint。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ],
+          "enum": [
+            "false",
+            "true"
+          ]
+        },
+        {
+          "name": "unwrapRotAxis",
+          "displayName": "旋转轴同圈进站",
+          "default": "true",
+          "description": "true：下发前按当前 MPOS 平移整条轨迹的旋转角，进站走最短圈，段间相对转角不变（Helix 多圈仍保留）。\nfalse：轨迹角度原样 MoveAbs，可能套圈。",
+          "choices": [
+            {
+              "value": "false",
+              "label": "false"
+            },
+            {
+              "value": "true",
+              "label": "true"
+            }
+          ],
+          "enum": [
+            "false",
+            "true"
+          ]
+        },
+        {
+          "name": "logCommands",
+          "displayName": "下发指令日志",
+          "default": "summary",
+          "description": "将下发过程写入程序日志（%LocalAppData%\\PlatformFoundation\\logs\\…\\app）。\nline/spaceArc：每段 MoveAbs(Sp)/MSpherical。\npvt：规划摘要、ZAux_Trigger、MultiMovePvtAbs 分批与各 PVT 段 ticks/pos/axisSpd。\noff=关；summary=默认（≤32段全打，更长首末+抽样）；all=更密（≤128段逐段）。",
+          "choices": [
+            {
+              "value": "off",
+              "label": "off（关）"
+            },
+            {
+              "value": "summary",
+              "label": "summary（摘要）"
+            },
+            {
+              "value": "all",
+              "label": "all（逐段）"
+            }
+          ],
+          "enum": [
+            "off",
+            "summary",
+            "all"
+          ]
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列 JSON",
+          "default": "[[0,0,0,0]]"
+        }
+      ],
+      "ports": [
+        {
+          "name": "execIn",
+          "displayName": "执行入",
+          "direction": "in",
+          "kind": "exec"
+        },
+        {
+          "name": "execOut",
+          "displayName": "执行出",
+          "direction": "out",
+          "kind": "exec"
+        },
+        {
+          "name": "pointsJson",
+          "displayName": "点列",
+          "direction": "in",
+          "kind": "data"
+        },
+        {
+          "name": "result",
+          "displayName": "结果",
+          "direction": "out",
+          "kind": "data"
+        }
+      ]
+    }
+  ]
+}

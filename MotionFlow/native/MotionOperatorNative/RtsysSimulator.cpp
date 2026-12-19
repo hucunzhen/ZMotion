@@ -1,6 +1,7 @@
 #include "RtsysSimulator.h"
 
-#include "ZMotionBridge.h"
+#include "FlowRunScope.h"
+#include "../../../PlatformFoundation/native/PlatformZMotion/ZMotionBridge.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
@@ -77,6 +78,7 @@ bool RtsysSimulator::IsImageRunning(const wchar_t* imageName) const
 bool RtsysSimulator::ProbeEndpoint(const std::string& ip, int timeoutMs, std::string& err)
 {
     auto& z = ZMotionBridge::Instance();
+    z.SetAbortProbe([] { return FlowRunScope::ShouldAbort(); });
     if (!z.EnsureLoaded(err))
         return false;
     ZmcHandle h = nullptr;

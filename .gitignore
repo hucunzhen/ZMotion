@@ -21,10 +21,6 @@ _rid_test/
 *.iobj
 *.exp
 !**/native/**/*.lib
-**/MotionOp.*/
-**/Platform.C*/
-**/PlatformMon*/
-**/PlatformConf*/
 
 # MAUI / Windows
 *.appxbundle
@@ -45,3 +41,9 @@ Desktop.ini
 
 # Agent / IDE (local only)
 .agent-host-daemon/
+.vscode/
+.idea/
+
+# Local scratch / duplicates
+**/samples/*副本*
+**/samples/*copy*

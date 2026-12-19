@@ -70,7 +70,7 @@
       "params": {
         "bufferId": "0",
         "axisCount": "4",
-        "speed": "10",
+        "speed": "3",
         "speedAxisCount": "3",
         "rotSeparateSp": "false",
         "append": "false",

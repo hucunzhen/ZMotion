@@ -18,6 +18,6 @@
 
 | 内容 | 是否算「C# 算子」 |
 |------|-------------------|
-| `OperatorCatalog.Fallback()` | 否 — DLL 缺失时仅用于算子库展示，运行仍要求 Native |
+| `OperatorCatalog.Fallback()` | 否 — 嵌入的同份 catalog JSON，仅 DLL 缺失时展示；运行仍要求 Native |
 | `NativeFlowEngine` / P/Invoke | 否 — 桥接层 |
 | 流程 JSON 模型 `FlowDocument` | 否 — 数据契约 |

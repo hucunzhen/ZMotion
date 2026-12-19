@@ -118,7 +118,7 @@
     <ClCompile Include="SimpleFlowJson.cpp" />
     <ClCompile Include="$(PlatformFoundationRoot)\PlatformZMotion\TcpOffsetKinematics.cpp" />
     <ClCompile Include="TrajOperators.cpp" />
-    <ClCompile Include="ZMotionBridge.cpp" />
+    <ClCompile Include="$(PlatformFoundationRoot)\PlatformZMotion\ZMotionBridge.cpp" />
     <ClCompile Include="$(PlatformFoundationRoot)\PlatformZMotion\PvtTrajectoryPlan.cpp" />
     <ClCompile Include="$(PlatformFoundationRoot)\PlatformZMotion\PvtDispatch.cpp" />
     <ClCompile Include="$(PlatformFoundationRoot)\PlatformZMotion\PvtDispatchLog.cpp" />
@@ -137,7 +137,7 @@
     <ClInclude Include="MotionRuntime.h" />
     <ClInclude Include="SimpleFlowJson.h" />
     <ClInclude Include="TrajOperators.h" />
-    <ClInclude Include="ZMotionBridge.h" />
+    <ClInclude Include="$(PlatformFoundationRoot)\PlatformZMotion\ZMotionBridge.h" />
     <ClInclude Include="RtsysSimulator.h" />
     <ClInclude Include="Version.h" />
   </ItemGroup>

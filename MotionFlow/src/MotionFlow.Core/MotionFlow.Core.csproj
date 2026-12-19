@@ -9,4 +9,13 @@
     <ProjectReference Include="..\MotionFlow.Interop\MotionFlow.Interop.csproj" />
     <ProjectReference Include="..\..\..\PlatformFoundation\src\PlatformFoundation.Logging\PlatformFoundation.Logging.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="OperatorCatalog.embedded.json" LogicalName="MotionFlow.Core.OperatorCatalog.embedded.json" />
+  </ItemGroup>
+  <Target Name="BuildOperatorCatalog" BeforeTargets="BeforeBuild"
+          Condition="Exists('$(MSBuildThisFileDirectory)..\..\scripts\build-operator-catalog.py')">
+    <Exec Command="python &quot;$(MSBuildThisFileDirectory)..\..\scripts\build-operator-catalog.py&quot;"
+          WorkingDirectory="$(MSBuildThisFileDirectory)..\.."
+          IgnoreExitCode="false" />
+  </Target>
 </Project>

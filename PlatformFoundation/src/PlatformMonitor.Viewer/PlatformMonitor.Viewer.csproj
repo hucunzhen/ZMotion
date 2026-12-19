@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\PlatformFoundation.Native.Build.targets" />
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RootNamespace>PlatformMonitor.Viewer</RootNamespace>
+    <AssemblyName>PlatformMonitor.Viewer</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PlatformFoundation.Logging\PlatformFoundation.Logging.csproj" />
+  </ItemGroup>
+  <Target Name="CopyNativeDlls" AfterTargets="Build;Publish">
+    <PropertyGroup>
+      <MonitorClientDll>$(MSBuildThisFileDirectory)..\..\native\PlatformMonitorClient\x64\$(Configuration)\PlatformMonitorClient.dll</MonitorClientDll>
+      <MonitorExe>$(MSBuildThisFileDirectory)..\..\native\PlatformMonitorHost\x64\$(Configuration)\PlatformMonitor.exe</MonitorExe>
+      <ConfigDll>$(MSBuildThisFileDirectory)..\..\native\PlatformConfig\x64\$(Configuration)\PlatformConfig.dll</ConfigDll>
+      <NativeDest Condition="'$(PublishDir)' != ''">$(PublishDir)</NativeDest>
+      <NativeDest Condition="'$(NativeDest)' == ''">$(OutputPath)</NativeDest>
+    </PropertyGroup>
+    <!-- 始终覆盖：SkipUnchanged 曾导致旁路旧 PlatformMonitorClient.dll 缺 AttachWait 启动即崩 -->
+    <Copy SourceFiles="$(MonitorClientDll)" DestinationFolder="$(NativeDest)" SkipUnchangedFiles="false" OverwriteReadOnlyFiles="true" Condition="Exists('$(MonitorClientDll)')" />
+    <Copy SourceFiles="$(MonitorExe)" DestinationFolder="$(NativeDest)" SkipUnchangedFiles="false" OverwriteReadOnlyFiles="true" Condition="Exists('$(MonitorExe)')" />
+    <Copy SourceFiles="$(ConfigDll)" DestinationFolder="$(NativeDest)" SkipUnchangedFiles="false" OverwriteReadOnlyFiles="true" Condition="Exists('$(ConfigDll)')" />
+    <Error Condition="!Exists('$(MonitorClientDll)')" Text="Missing $(MonitorClientDll) — run native\build-native.ps1 first." />
+  </Target>
+  <Target Name="CopyLogViewer" AfterTargets="Build;Publish">
+    <PropertyGroup>
+      <_LvRidDir Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)\</_LvRidDir>
+      <_LvBin>$(MSBuildThisFileDirectory)..\PlatformFoundation.LogViewer\bin\$(Configuration)\net9.0-windows\$(_LvRidDir)</_LvBin>
+      <LogViewerExe>$(_LvBin)PlatformFoundation.LogViewer.exe</LogViewerExe>
+      <LogViewerDll>$(_LvBin)PlatformFoundation.Logging.dll</LogViewerDll>
+      <NativeDest Condition="'$(PublishDir)' != ''">$(PublishDir)</NativeDest>
+      <NativeDest Condition="'$(NativeDest)' == ''">$(OutputPath)</NativeDest>
+    </PropertyGroup>
+    <MSBuild Projects="$(MSBuildThisFileDirectory)..\PlatformFoundation.LogViewer\PlatformFoundation.LogViewer.csproj"
+             Targets="Build"
+             Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier)"
+             Condition="Exists('$(MSBuildThisFileDirectory)..\PlatformFoundation.LogViewer\PlatformFoundation.LogViewer.csproj')" />
+    <Copy SourceFiles="$(LogViewerExe)" DestinationFolder="$(NativeDest)" SkipUnchangedFiles="true"
+          Condition="Exists('$(LogViewerExe)')" />
+    <Copy SourceFiles="$(LogViewerDll)" DestinationFolder="$(NativeDest)" SkipUnchangedFiles="true"
+          Condition="Exists('$(LogViewerDll)')" />
+  </Target>
+</Project>

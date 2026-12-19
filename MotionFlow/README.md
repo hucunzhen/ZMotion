@@ -20,9 +20,11 @@
 | `src/MotionFlow.Core` | 流程文档模型（与 JSON 对齐） |
 | `src/MotionFlow.Studio` | **.NET MAUI**（Windows）图形化算子编辑、连线、配置页 |
 
-## 算子库（C++ catalog）
+## 算子库（配置单源 + C++ 实现）
 
-运动 / IO / 流程 / 数据共 **30+** 个算子（`MotionOperatorCatalog.cpp`）。主要包括：
+元数据唯一来源：`native/MotionOperatorNative/MotionOperatorCatalog.json`（参数 / ports / choices）；`scripts/build-operator-catalog.py` 生成嵌入 `.inc` 与 Core 副本。实现仍在 C++（`MotionOperators.cpp` / `TrajOperators.cpp`），C# 只导入 schema。
+
+运动 / IO / 流程 / 数据共 **50+** 个算子。主要包括：
 
 - **连接**：Connect、Disconnect、EnableAxis  
 - **运动**：DispatchPath、DispatchPathBuffer、MoveAbs/Rel、Jog、Home、Stop、WaitDone、SetSpeed、CompareOut、CamTable、Handwheel  
@@ -80,6 +82,24 @@ cmake --build D:\work\MotionFlow\native\build --config Release
 ```
 
 `build-native.ps1` 会把 `MotionOperatorNative.dll` 复制到 Studio 输出目录。
+
+### 统一输出 / 安装目录
+
+PlatformFoundation 与 MotionFlow **编译产物进同一目录** `ZMotion\dist\app`，**打成同一安装包** `ZMotion\dist\setup\ZMotion-Setup-*.exe`，安装到 **`{ProgramFiles}\ZMotion`**（共享 DLL 与 `config\`）。
+
+```bat
+cd /d D:\work\ZMotion
+build-all.bat
+build-all.bat release no-setup
+build-all.bat release dev
+```
+
+开发免安装启动（同样用 `dist\app`）：
+
+```bat
+ZMotion\dev-run.bat
+ZMotion\dev-run-skip-build.bat
+```
 
 ### C#（MAUI，需安装 `dotnet workload install maui`）
 

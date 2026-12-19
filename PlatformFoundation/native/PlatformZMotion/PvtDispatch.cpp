@@ -2,11 +2,7 @@
 #include "PvtDispatchLog.h"
 #include "../PlatformLog/PlatformLog.h"
 
-#ifdef MOTIONOPERATOR_EXPORTS
-#include "../../../MotionFlow/native/MotionOperatorNative/ZMotionBridge.h"
-#else
 #include "ZMotionBridge.h"
-#endif
 
 #include <algorithm>
 #include <cmath>

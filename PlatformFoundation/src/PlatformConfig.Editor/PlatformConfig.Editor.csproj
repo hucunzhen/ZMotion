@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\PlatformFoundation.Native.Build.targets" />
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PlatformFoundation.Logging\PlatformFoundation.Logging.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <ConfigTemplate Include="$(MSBuildThisFileDirectory)..\..\config\appsettings.json" />
+    <ConfigTemplate Include="$(MSBuildThisFileDirectory)..\..\config\appsettings.json.example" />
+  </ItemGroup>
+  <Target Name="CopyConfigTemplates" AfterTargets="Build;Publish">
+    <PropertyGroup>
+      <ConfigDest Condition="'$(PublishDir)' != ''">$(PublishDir)config</ConfigDest>
+      <ConfigDest Condition="'$(ConfigDest)' == ''">$(OutputPath)config</ConfigDest>
+    </PropertyGroup>
+  <MakeDir Directories="$(ConfigDest)" />
+    <Copy SourceFiles="@(ConfigTemplate)" DestinationFolder="$(ConfigDest)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyNativeDll" AfterTargets="Build;Publish">
+    <PropertyGroup>
+      <NativeDll>$(MSBuildThisFileDirectory)..\..\native\PlatformConfig\x64\$(Configuration)\PlatformConfig.dll</NativeDll>
+      <NativeDest Condition="'$(PublishDir)' != ''">$(PublishDir)</NativeDest>
+      <NativeDest Condition="'$(NativeDest)' == ''">$(OutputPath)</NativeDest>
+    </PropertyGroup>
+    <Copy SourceFiles="$(NativeDll)" DestinationFolder="$(NativeDest)" SkipUnchangedFiles="false" OverwriteReadOnlyFiles="true" Condition="Exists('$(NativeDll)')" />
+    <Error Condition="!Exists('$(NativeDll)')" Text="Missing $(NativeDll) — run native\build-native.ps1 first." />
+  </Target>
+</Project>

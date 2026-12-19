@@ -217,18 +217,44 @@ bool ZMotionBridge::EnsureLoaded(std::string& err)
 
 bool ZMotionBridge::OpenEth(const std::string& ip, int timeoutMs, ZmcHandle& out, std::string& err)
 {
-    (void)timeoutMs;
     if (!EnsureLoaded(err))
         return false;
+    if (timeoutMs <= 0)
+        timeoutMs = 3000;
     std::string addr = ip;
     if (addr.empty())
         addr = "127.0.0.1";
-    ZmcHandle h = nullptr;
-    std::lock_guard<std::mutex> api(apiMu_);
-    if (!CheckRc("ZAux_OpenEth", ZAux_OpenEth_(addr.data(), &h), err))
-        return false;
-    out = h;
-    return true;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+    std::string lastErr = "ZAux_OpenEth timeout (zsimu/RTSys 未启动或未就绪?)";
+    int attempts = 0;
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (AbortRequested()) {
+            err = "connect aborted";
+            return false;
+        }
+        ZmcHandle h = nullptr;
+        {
+            std::lock_guard<std::mutex> api(apiMu_);
+            const int32_t rc = ZAux_OpenEth_(addr.data(), &h);
+            if (rc == kErrSuccess && h) {
+                out = h;
+                return true;
+            }
+            std::ostringstream os;
+            os << "ZAux_OpenEth failed, rc=" << rc;
+            if (rc == 20008)
+                os << " (仿真/网口未就绪)";
+            lastErr = os.str();
+        }
+        ++attempts;
+        if (attempts == 1 || attempts % 5 == 0) {
+            PlatformLog::AppInfo("Connect",
+                ("OpenEth retry ip=" + addr + " attempt=" + std::to_string(attempts) + " " + lastErr).c_str());
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+    err = lastErr + " after " + std::to_string(timeoutMs) + "ms";
+    return false;
 }
 
 void ZMotionBridge::Close(ZmcHandle handle)
@@ -554,7 +580,9 @@ bool ZMotionBridge::WaitBufferSpace(ZmcHandle handle, int masterAxis, int timeou
     if (minRemain < 1)
         minRemain = 1;
     const int waitMs = timeoutMs > 0 ? timeoutMs : 1;
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(waitMs);
+    const auto started = std::chrono::steady_clock::now();
+    const auto deadline = started + std::chrono::milliseconds(waitMs);
+    auto lastDiag = started;
     for (;;) {
         if (AbortRequested()) {
             err = "aborted";
@@ -563,13 +591,39 @@ bool ZMotionBridge::WaitBufferSpace(ZmcHandle handle, int masterAxis, int timeou
         int remain = 0;
         if (!GetRemainBuffer(handle, masterAxis, remain, err))
             return false;
-        if (remain >= minRemain)
+        if (remain >= minRemain) {
+            const auto elapsedMs =
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
+                    .count();
+            if (elapsedMs >= 2000) {
+                PlatformLog::AppInfo("ZMotion",
+                    ("WaitBufferSpace ok master=" + std::to_string(masterAxis) + " need>=" +
+                        std::to_string(minRemain) + " remain=" + std::to_string(remain) +
+                        " waitedMs=" + std::to_string(elapsedMs))
+                        .c_str());
+            }
             return true;
-        if (std::chrono::steady_clock::now() >= deadline) {
+        }
+        const auto now = std::chrono::steady_clock::now();
+        if (now >= deadline) {
             std::ostringstream os;
             os << "controller motion buffer full (need>=" << minRemain << " remain=" << remain << ")";
             err = os.str();
+            const auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(now - started).count();
+            PlatformLog::AppWarn("ZMotion",
+                ("WaitBufferSpace TIMEOUT master=" + std::to_string(masterAxis) + " " + err +
+                    " waitedMs=" + std::to_string(elapsedMs))
+                    .c_str());
             return false;
+        }
+        if (now - lastDiag >= std::chrono::seconds(5)) {
+            lastDiag = now;
+            const auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(now - started).count();
+            PlatformLog::AppInfo("ZMotion",
+                ("WaitBufferSpace waiting master=" + std::to_string(masterAxis) + " need>=" +
+                    std::to_string(minRemain) + " remain=" + std::to_string(remain) +
+                    " elapsedMs=" + std::to_string(elapsedMs))
+                    .c_str());
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }

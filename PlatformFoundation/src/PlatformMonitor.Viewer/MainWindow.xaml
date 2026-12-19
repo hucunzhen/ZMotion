@@ -1,0 +1,135 @@
+<Window x:Class="PlatformMonitor.Viewer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Monitor 监视器" Height="820" Width="1000"
+        FontFamily="Microsoft YaHei UI, Segoe UI">
+  <Grid Margin="12">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <TextBlock Grid.Row="0" TextWrapping="Wrap" Foreground="#444" Margin="0,0,0,8">
+      <Run Text="自动连接本机 PlatformMonitor（共享内存 + 管道）。motion.link=simulator 时连 127.0.0.1（RTSys/仿真）。"/>
+      <LineBreak/>
+      <Run Text="采集档：手动=仅「采集一次」；高频=monitor.pollIntervalMs（默认10ms）；周期=defaultMediumPollMs 或 samples.pollPeriodMs（默认100ms）。详见 appsettings → monitor.pollTiersHelp。" Foreground="#1D4ED8"/>
+    </TextBlock>
+
+    <DockPanel Grid.Row="1" Margin="0,0,0,8">
+      <TextBlock Text="appsettings：" VerticalAlignment="Center" Margin="0,0,6,0"/>
+      <TextBox x:Name="ConfigPathBox" MinWidth="380" VerticalAlignment="Center"/>
+      <Button Content="浏览…" Margin="8,0,0,0" Padding="10,4" Click="OnBrowseConfig"/>
+    </DockPanel>
+
+    <WrapPanel Grid.Row="2" Margin="0,0,0,10">
+      <Button Content="Ping" Padding="14,6" Margin="0,0,8,0" Click="OnPing"/>
+      <Button Content="重载采集配置" Padding="14,6" Margin="0,0,8,0" Click="OnReloadMonitorConfig"
+              ToolTip="热重载 monitor 采集项，不重启进程；motion 轴加减速等需在下次连接/下发时生效。"/>
+      <Button x:Name="RestartMonitorButton" Content="重启 Monitor" Padding="14,6" Margin="0,0,8,0" Click="OnRestartMonitor"
+              ToolTip="结束并重新启动 PlatformMonitor.exe，使用上方 appsettings 路径；会短暂断开快照。若 Flow 持有运动独占，重启后需重新申请。"/>
+      <Button Content="刷新点位表" Padding="14,6" Margin="0,0,8,0" Click="OnRefreshSampleCatalog"/>
+      <Button Content="采集一次" Padding="14,6" Margin="0,0,8,0" Click="OnPollAllManualOnce" ToolTip="手动档点位 + 限位/软限，各读卡一次"/>
+      <Button Content="日志浏览器" Padding="14,6" Margin="0,0,8,0" Click="OnOpenLogViewer"/>
+      <TextBlock x:Name="LinkInfoText" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#555"/>
+    </WrapPanel>
+
+    <DockPanel Grid.Row="3" Margin="0,0,0,8">
+      <Button DockPanel.Dock="Right" Content="强制释放独占" Padding="12,4" Click="OnForceReleaseExclusive"/>
+      <TextBlock x:Name="ExclusiveInfoText" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#1D4ED8" Margin="0,0,12,0"/>
+    </DockPanel>
+
+    <GroupBox Grid.Row="4" Margin="0,0,0,8">
+      <GroupBox.Header>
+        <TextBlock x:Name="AxesGroupHeader" Text="轴状态"/>
+      </GroupBox.Header>
+      <StackPanel>
+      <TextBlock x:Name="AxisUnitLegendText" TextWrapping="Wrap" Foreground="#555" FontSize="12" Margin="0,0,0,4"/>
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+        <TextBlock x:Name="XyzSynthesisSpeedText" FontSize="13" FontWeight="SemiBold" Margin="0,0,28,0"/>
+        <TextBlock x:Name="TcpSpeedText" FontSize="13" FontWeight="SemiBold" Foreground="#1D4ED8"/>
+      </StackPanel>
+      <DataGrid x:Name="AxesGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                CanUserAddRows="False" HeadersVisibility="Column">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="轴" Binding="{Binding Axis}" Width="50"/>
+          <DataGridTextColumn x:Name="ColMpos" Header="MPOS" Binding="{Binding MposText}" Width="*"/>
+          <DataGridTextColumn x:Name="ColDpos" Header="DPOS" Binding="{Binding DposText}" Width="*"/>
+          <DataGridTextColumn x:Name="ColMspeed" Header="MSPEED" Binding="{Binding MspeedText}" Width="*"/>
+          <DataGridTextColumn Header="Idle" Binding="{Binding IdleText}" Width="60"/>
+          <DataGridTextColumn Header="AXISSTATUS" Binding="{Binding Alarm}" Width="*"/>
+        </DataGrid.Columns>
+      </DataGrid>
+      </StackPanel>
+    </GroupBox>
+
+    <GroupBox Grid.Row="5" Header="采集点位目录（「采集」仅在此设置，写入 monitor-sample-state.json）" Margin="0,0,0,8">
+      <DataGrid x:Name="SamplesGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                CanUserAddRows="False" HeadersVisibility="Column">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="#" Binding="{Binding CatalogIndex}" Width="40"/>
+          <DataGridTemplateColumn Header="采集" Width="56">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <CheckBox IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                          IsEnabled="{Binding CanToggle}"
+                          HorizontalAlignment="Center"
+                          Click="OnSampleEnabledToggle"/>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="*"/>
+          <DataGridTextColumn Header="kind" Binding="{Binding KindText}" Width="100"/>
+          <DataGridTextColumn Header="采集档" Binding="{Binding PollTierText}" Width="96"/>
+          <DataGridTextColumn Header="值" Binding="{Binding ValueText}" Width="*"/>
+          <DataGridTextColumn Header="OK" Binding="{Binding OkText}" Width="50"/>
+        </DataGrid.Columns>
+      </DataGrid>
+    </GroupBox>
+
+    <GroupBox Grid.Row="6" Header="限位/软限（手动档；工具栏「采集一次」）" Margin="0,0,0,8">
+      <DataGrid x:Name="LimitsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                CanUserAddRows="False" HeadersVisibility="Column">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="*"/>
+          <DataGridTextColumn Header="kind" Binding="{Binding KindText}" Width="100"/>
+          <DataGridTextColumn Header="采集档" Binding="{Binding PollTierText}" Width="96"/>
+          <DataGridTextColumn Header="值" Binding="{Binding ValueText}" Width="*"/>
+          <DataGridTextColumn Header="OK" Binding="{Binding OkText}" Width="50"/>
+        </DataGrid.Columns>
+      </DataGrid>
+    </GroupBox>
+
+    <GroupBox Grid.Row="7" Header="配置事件 (monitor.events)" Margin="0,0,0,8">
+      <DockPanel>
+        <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+          <Button Content="清除选中 Latch" Padding="12,4" Margin="0,0,8,0" Click="OnAckSelectedEventLatch"/>
+          <Button Content="清除全部 Latch" Padding="12,4" Margin="0,0,8,0" Click="OnAckAllEventLatch"/>
+          <TextBlock VerticalAlignment="Center" Foreground="#666" TextWrapping="Wrap"
+                     Text="delivery=latch 的事件需 Ack 后 latched 才清零（急停松开后若仍显示 Latch=Y，在此确认）。若 DI 仍为高，level 仍为 1。"/>
+        </WrapPanel>
+        <DataGrid x:Name="EventsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                  CanUserAddRows="False" HeadersVisibility="Column" SelectionMode="Single">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="#" Binding="{Binding EventIndex}" Width="36"/>
+            <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="*"/>
+            <DataGridTextColumn Header="Level" Binding="{Binding LevelText}" Width="60"/>
+            <DataGridTextColumn Header="Latch" Binding="{Binding LatchText}" Width="60"/>
+            <DataGridTextColumn Header="触发次数" Binding="{Binding FireCount}" Width="80"/>
+            <DataGridTextColumn Header="全局 evQ seq" Binding="{Binding QueueSeqHint}" Width="120"/>
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </GroupBox>
+
+    <DockPanel Grid.Row="8">
+      <TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="#666" Text="未连接"/>
+    </DockPanel>
+  </Grid>
+</Window>

@@ -6,7 +6,7 @@ set CONFIG=Release
 if /I "%~1"=="debug" set CONFIG=Debug
 if /I "%~1"=="release" set CONFIG=Release
 
-echo [ZMotion] Build All: PlatformFoundation + MotionFlow  (%CONFIG%)
+echo [ZMotion] Unified build: PlatformFoundation + MotionFlow -^> dist\app + one setup
 echo.
 
 where dotnet >nul 2>&1
@@ -17,9 +17,9 @@ if errorlevel 1 (
 )
 
 set PS_ARGS=-Configuration %CONFIG%
-if /I "%~2"=="portable" set PS_ARGS=%PS_ARGS% -PortableOnly
-if /I "%~2"=="pf-only" set PS_ARGS=%PS_ARGS% -SkipMotionFlow
-if /I "%~2"=="mf-only" set PS_ARGS=%PS_ARGS% -SkipPlatformFoundation
+if /I "%~2"=="dev" set PS_ARGS=%PS_ARGS% -DevOnly
+if /I "%~2"=="portable" set PS_ARGS=%PS_ARGS% -DevOnly
+if /I "%~2"=="no-setup" set PS_ARGS=%PS_ARGS% -SkipInstaller
 
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\build-all.ps1" %PS_ARGS%
 set ERR=%ERRORLEVEL%

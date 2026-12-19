@@ -6,7 +6,7 @@
 #include "FlowRunScope.h"
 #include "MonitorLink.h"
 #include "MotionAppConfig.h"
-#include "ZMotionBridge.h"
+#include "../../../PlatformFoundation/native/PlatformZMotion/ZMotionBridge.h"
 #include "../../../PlatformFoundation/native/PlatformZMotion/PvtDispatch.h"
 
 #include <algorithm>
@@ -141,6 +141,7 @@ int MotionBoard::Connect(const std::string& linkKind, const std::string& endpoin
 
     if (useZMotion_) {
         auto& z = ZMotionBridge::Instance();
+        z.SetAbortProbe([] { return FlowRunScope::ShouldAbort(); });
         std::string zerr;
         if (!z.EnsureLoaded(zerr)) {
             lastMessage_ = zerr;

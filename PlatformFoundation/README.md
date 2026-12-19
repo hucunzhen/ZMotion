@@ -24,16 +24,26 @@
 - `PCFG_GetJson` / `PCFG_SetJson`（整份文档）
 - `PCFG_GetString` / `PCFG_SetString`（点分路径，如 `motion.endpoint`）
 
-## 一键编译 + Inno 打包（推荐）
+## 统一输出 / 安装（与 MotionFlow 同一目录）
 
-`build-and-pack.bat` = **native 编译** + **自包含 publish** + **Inno Setup 安装包**。
+两边产物进仓库根 **`ZMotion\dist\app`**，安装包 **`ZMotion\dist\setup\ZMotion-Setup-*.exe`**，安装到 **`{ProgramFiles}\ZMotion`**。
 
 ```bat
-cd /d D:\work\PlatformFoundation
-build-and-pack.bat
+cd /d D:\work\ZMotion
+build-all.bat
+dev-run.bat
 ```
 
-输出：`dist\setup\PlatformFoundation-Setup-0.1.0.exe`（版本见根目录 `VERSION`）；安装程序与开始菜单主名称为 **Platform Foundation**。
+`PlatformFoundation\build-and-pack.bat` / `scripts\build-installer.ps1` 已转发到上述统一脚本。
+
+## 一键编译 + Inno 打包（推荐）
+
+```bat
+cd /d D:\work\ZMotion
+build-all.bat
+```
+
+输出：`dist\setup\ZMotion-Setup-*.exe`（版本见仓库根 `VERSION`）。
 
 安装后写入**系统环境变量**（新开的进程可见；修改后请重启 MotionFlow Studio）：
 

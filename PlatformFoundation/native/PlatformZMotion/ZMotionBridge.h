@@ -25,6 +25,7 @@ public:
     bool EnsureLoaded(std::string& err);
     bool IsLoaded() const { return loaded_; }
 
+    /** 在 timeoutMs 内重试 OpenEth；timeoutMs≤0 时按 3000ms。等待中若 AbortProbe 为真则返回。 */
     bool OpenEth(const std::string& ip, int timeoutMs, ZmcHandle& out, std::string& err);
     void Close(ZmcHandle handle);
 

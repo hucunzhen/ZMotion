@@ -291,7 +291,7 @@ T_act = ticks × pvtTickMs
 | Board 下发 | `MotionFlow/native/MotionOperatorNative/MotionBoard.cpp` |
 | Monitor 下发 | `PlatformFoundation/native/PlatformMonitor/MonitorDispatchPath.cpp` |
 | 刀尖显示 | `MotionFlow/src/MotionFlow.Studio/Services/ReadAxesLiveTelemetry.cs` |
-| 参数提示 | `MotionFlow/src/MotionFlow.Core/OperatorParamHints.cs` |
+| 参数提示 | `MotionOperatorCatalog.json`（`description` / `choices`） |
 
 ---
 

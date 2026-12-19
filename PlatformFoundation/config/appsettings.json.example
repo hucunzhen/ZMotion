@@ -17,6 +17,10 @@
     "digitalInPollMs": 10
   },
   "monitor": {
+    "attachTimeoutMs": 60000,
+    "autoReconnect": true,
+    "autoReconnectIntervalMs": 5000,
+    "autoReconnectAfterFailures": 3,
     "watchEstopInFlow": true,
     "estopEventName": "EStop",
     "pollIntervalMs": 10,

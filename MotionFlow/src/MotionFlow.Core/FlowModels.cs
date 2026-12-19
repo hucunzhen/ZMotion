@@ -179,6 +179,15 @@ public sealed class FlowEdge
     public string Kind { get; set; } = "exec";
 }
 
+public sealed class OperatorParamChoiceDef
+{
+    [JsonPropertyName("value")]
+    public string Value { get; set; } = "";
+
+    [JsonPropertyName("label")]
+    public string? Label { get; set; }
+}
+
 public sealed class OperatorParamDef
 {
     [JsonPropertyName("name")]
@@ -192,6 +201,9 @@ public sealed class OperatorParamDef
 
     [JsonPropertyName("enum")]
     public List<string>? Enum { get; set; }
+
+    [JsonPropertyName("choices")]
+    public List<OperatorParamChoiceDef>? Choices { get; set; }
 
     [JsonPropertyName("description")]
     public string? Description { get; set; }
@@ -214,6 +226,9 @@ public sealed class OperatorDef
     [JsonPropertyName("params")]
     public List<OperatorParamDef> Params { get; set; } = [];
 
+    [JsonPropertyName("ports")]
+    public List<OperatorPortDef>? Ports { get; set; }
+
     [JsonIgnore]
     public string TooltipText
     {
@@ -232,90 +247,112 @@ public sealed class OperatorDef
     }
 }
 
+/// <summary>catalog JSON 文档：{ version, categories, operators }；亦兼容旧版纯 operators 数组。</summary>
+public sealed class OperatorCatalogDocument
+{
+    [JsonPropertyName("version")]
+    public int Version { get; set; } = 1;
+
+    [JsonPropertyName("categories")]
+    public Dictionary<string, string>? Categories { get; set; }
+
+    [JsonPropertyName("operators")]
+    public List<OperatorDef> Operators { get; set; } = [];
+}
+
 /// <summary>
-/// 算子目录仅来自 Native（规则 1：算子实现在 C++）。
-/// <see cref="Fallback"/> 不是算子实现，仅在 DLL 不可用时让 UI 能展示类型名，禁止用于正式运行。
-/// C# 算子例外见 docs/OPERATOR_EXCEPTIONS.md。
+/// 算子元数据唯一来源：Native 嵌入的 <c>MotionOperatorCatalog.json</c>（规则 1：实现仍在 C++）。
+/// <see cref="Fallback"/> 读取同文件的 Core 嵌入副本，仅 DLL 不可用时给 UI 展示，禁止用于正式运行。
 /// </summary>
 public static class OperatorCatalog
 {
+    private static readonly object Gate = new();
+    private static IReadOnlyList<OperatorDef>? _current;
+    private static IReadOnlyDictionary<string, string>? _categories;
+
+    public static IReadOnlyList<OperatorDef> Current
+    {
+        get
+        {
+            lock (Gate)
+                return _current ?? Fallback();
+        }
+    }
+
+    public static IReadOnlyDictionary<string, string> Categories
+    {
+        get
+        {
+            lock (Gate)
+                return _categories ?? EmptyCategories;
+        }
+    }
+
+    private static readonly IReadOnlyDictionary<string, string> EmptyCategories =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
     public static IReadOnlyList<OperatorDef> LoadFromNative()
     {
         try
         {
             var json = NativeMotion.PtrToString(NativeMotion.MOTION_GetOperatorCatalogJson());
             if (string.IsNullOrWhiteSpace(json))
-                return Fallback();
-            var loaded = JsonSerializer.Deserialize<List<OperatorDef>>(json);
-            if (loaded is null || loaded.Count == 0)
-                return Fallback();
-            return MergeMissingParams(loaded, Fallback());
+                return SetCurrent(ParseDocument(LoadEmbeddedJson()));
+            return SetCurrent(ParseDocument(json));
         }
         catch (DllNotFoundException)
         {
-            return Fallback();
+            return SetCurrent(ParseDocument(LoadEmbeddedJson()));
         }
         catch (JsonException)
         {
-            return Fallback();
+            return SetCurrent(ParseDocument(LoadEmbeddedJson()));
         }
     }
 
-    /** UI 专用：Fallback 里已有、Native catalog 尚未嵌入的新参数（如 Studio 刀尖轨迹）补进属性面板。 */
-    internal static List<OperatorDef> MergeMissingParams(
-        IReadOnlyList<OperatorDef> primary, IReadOnlyList<OperatorDef> supplement)
+    /// <summary>与 Native catalog 同内容的嵌入 JSON（无 DLL 时 UI 展示）。</summary>
+    public static IReadOnlyList<OperatorDef> Fallback()
+        => SetCurrent(ParseDocument(LoadEmbeddedJson()));
+
+    public static bool TryGet(string operatorType, out OperatorDef? def)
     {
-        var byType = supplement.ToDictionary(o => o.Type, StringComparer.Ordinal);
-        var merged = new List<OperatorDef>(primary.Count);
-        foreach (var op in primary)
-        {
-            if (!byType.TryGetValue(op.Type, out var fb))
-            {
-                merged.Add(op);
-                continue;
-            }
-
-            var names = new HashSet<string>(op.Params.Select(p => p.Name), StringComparer.Ordinal);
-            var fbByName = fb.Params.ToDictionary(p => p.Name, StringComparer.Ordinal);
-            var parms = new List<OperatorParamDef>();
-            foreach (var p in op.Params)
-            {
-                if (!fbByName.TryGetValue(p.Name, out var fbP))
-                {
-                    parms.Add(p);
-                    continue;
-                }
-
-                parms.Add(new OperatorParamDef
-                {
-                    Name = p.Name,
-                    DisplayName = string.IsNullOrWhiteSpace(p.DisplayName) ? fbP.DisplayName : p.DisplayName,
-                    Default = string.IsNullOrWhiteSpace(p.Default) ? fbP.Default : p.Default,
-                    Enum = p.Enum is { Count: > 0 } ? p.Enum : fbP.Enum,
-                    Description = string.IsNullOrWhiteSpace(p.Description) ? fbP.Description : p.Description
-                });
-            }
-
-            foreach (var p in fb.Params)
-            {
-                if (!names.Add(p.Name))
-                    continue;
-                parms.Add(p);
-            }
-
-            merged.Add(new OperatorDef
-            {
-                Type = op.Type,
-                DisplayName = op.DisplayName,
-                Category = op.Category,
-                Description = string.IsNullOrEmpty(op.Description) ? fb.Description : op.Description,
-                Params = parms
-            });
-        }
-
-        return merged;
+        def = Current.FirstOrDefault(o => string.Equals(o.Type, operatorType, StringComparison.Ordinal));
+        return def is not null;
     }
 
-    /// <summary>UI 降级镜像，须与 C++ catalog 保持同步；见 OPERATOR_EXCEPTIONS.md。</summary>
-    public static IReadOnlyList<OperatorDef> Fallback() => OperatorCatalogFallback.Create();
+    public static OperatorCatalogDocument ParseDocument(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind == JsonValueKind.Array)
+        {
+            var ops = JsonSerializer.Deserialize<List<OperatorDef>>(json) ?? [];
+            return new OperatorCatalogDocument { Version = 1, Operators = ops };
+        }
+
+        return JsonSerializer.Deserialize<OperatorCatalogDocument>(json)
+               ?? new OperatorCatalogDocument();
+    }
+
+    private static IReadOnlyList<OperatorDef> SetCurrent(OperatorCatalogDocument doc)
+    {
+        lock (Gate)
+        {
+            _current = doc.Operators;
+            _categories = doc.Categories is { Count: > 0 }
+                ? new Dictionary<string, string>(doc.Categories, StringComparer.Ordinal)
+                : EmptyCategories;
+            return _current;
+        }
+    }
+
+    private static string LoadEmbeddedJson()
+    {
+        var asm = typeof(OperatorCatalog).Assembly;
+        const string name = "MotionFlow.Core.OperatorCatalog.embedded.json";
+        using var stream = asm.GetManifestResourceStream(name)
+                           ?? throw new InvalidOperationException(
+                               $"embedded catalog missing: {name}（请先运行 scripts/build-operator-catalog.py）");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
 }
