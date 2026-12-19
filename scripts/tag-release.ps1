@@ -22,8 +22,12 @@ Set-Location $RepoRoot
 $ver = Get-ZMotionVersion
 $tag = Get-ZMotionTag
 
-$existing = & git -c "safe.directory=$RepoRoot" rev-parse $tag 2>$null
-if ($LASTEXITCODE -eq 0 -and $existing) {
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+$null = & git -c "safe.directory=$RepoRoot" rev-parse --verify --quiet "refs/tags/$tag" 2>$null
+$tagExists = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = $prevEap
+if ($tagExists) {
     throw "Tag $tag already exists."
 }
 
